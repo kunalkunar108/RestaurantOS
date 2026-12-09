@@ -14,8 +14,8 @@ if (-not $env:BACKUP_AGE_RECIPIENT) { throw "Set BACKUP_AGE_RECIPIENT to your ag
 
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $workDir = Join-Path $env:TEMP "restaurantos-backup-$timestamp"
-$finalDir = Join-Path $OutputRoot $timestamp
 New-Item -ItemType Directory -Force -Path $workDir, $OutputRoot | Out-Null
+$zipPath = Join-Path $env:TEMP "restaurantos-$timestamp.zip"
 
 try {
   Write-Host "Exporting database roles..."
@@ -45,7 +45,6 @@ try {
   }
   $manifest | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $workDir "manifest.json")
 
-  $zipPath = Join-Path $env:TEMP "restaurantos-$timestamp.zip"
   $encryptedPath = Join-Path $OutputRoot "restaurantos-$timestamp.zip.age"
   Compress-Archive -Path (Join-Path $workDir "*") -DestinationPath $zipPath -CompressionLevel Optimal
   age -r "$env:BACKUP_AGE_RECIPIENT" -o "$encryptedPath" "$zipPath"
@@ -59,4 +58,5 @@ try {
 }
 finally {
   if (Test-Path $workDir) { Remove-Item $workDir -Recurse -Force }
+  if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 }
