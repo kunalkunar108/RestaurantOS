@@ -11,6 +11,7 @@ export default function IntegrationsPage() {
   const [status,setStatus] = useState<any>(null);
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(true);
+  const [featureDenied,setFeatureDenied] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -21,6 +22,9 @@ export default function IntegrationsPage() {
       if(error || !data){if(live){setMessage(error?.message || "No active workspace found.");setBusy(false);}return;}
       if(!live)return;
       setTenant({id:data.tenant_id,name:data.tenants?.name,role:data.role});
+      const {data:entitlement,error:entitlementError} = await supabase.rpc("get_tenant_usage_snapshot",{p_tenant_id:data.tenant_id});
+      if(entitlementError){setMessage(entitlementError.message);setBusy(false);return;}
+      if(entitlement?.feature_access?.integrations===false){setFeatureDenied(true);setBusy(false);return;}
       const {data:row,error:rowError} = await supabase.from("tenant_integrations").select("*").eq("tenant_id",data.tenant_id).maybeSingle();
       if(rowError){setMessage(rowError.message);setBusy(false);return;}
       setConfig(row || {tenant_id:data.tenant_id,payments_enabled:false,email_enabled:false,whatsapp_enabled:false,email_sender_name:"",email_sender_address:"",whatsapp_display_number:""});
@@ -40,6 +44,7 @@ export default function IntegrationsPage() {
   };
 
   if(busy && !config)return <main style={s.page}>Loading integration settings…</main>;
+  if(featureDenied)return <main style={s.page}><a href="/">← Back to RestaurantOS</a><h1>Integrations</h1><p>Integrations are not included in the current workspace plan. Contact CURAKART to change your plan.</p></main>;
   if(!config)return <main style={s.page}><a href="/">← Back to RestaurantOS</a><h1>Integrations</h1><p>{message}</p></main>;
 
   const channels = [
