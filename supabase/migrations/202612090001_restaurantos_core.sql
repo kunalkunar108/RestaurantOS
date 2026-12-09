@@ -87,6 +87,27 @@ create table public.dining_tables (
  unique(id,tenant_id),
  foreign key(branch_id,tenant_id) references public.branches(id,tenant_id) on delete cascade
 );
+create table public.reservations (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ branch_id uuid not null,
+ table_id uuid,
+ customer_name text not null,
+ customer_phone text,
+ party_size integer not null check(party_size > 0),
+ reservation_at timestamptz not null,
+ duration_minutes integer not null default 90 check(duration_minutes between 15 and 480),
+ status text not null default 'pending' check(status in ('pending','confirmed','seated','completed','cancelled')),
+ notes text,
+ created_by uuid references auth.users(id) on delete set null,
+ created_at timestamptz not null default now(),
+ unique(id,tenant_id),
+ constraint reservations_branch_tenant_fk foreign key(branch_id,tenant_id) references public.branches(id,tenant_id) on delete cascade,
+ constraint reservations_table_tenant_fk foreign key(table_id,tenant_id) references public.dining_tables(id,tenant_id) on delete set null (table_id)
+);
+create index reservations_tenant_branch_time_idx on public.reservations(tenant_id,branch_id,reservation_at);
+create index reservations_table_time_idx on public.reservations(table_id,reservation_at);
+
 create table public.orders (
  id uuid primary key default gen_random_uuid(),
  tenant_id uuid not null references public.tenants(id) on delete cascade,
@@ -168,6 +189,7 @@ alter table public.branches enable row level security;
 alter table public.menu_categories enable row level security;
 alter table public.menu_items enable row level security;
 alter table public.dining_tables enable row level security;
+alter table public.reservations enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 alter table public.payments enable row level security;
@@ -189,6 +211,9 @@ create policy "members manage menu categories" on public.menu_categories
 create policy "members manage menu items" on public.menu_items
  for all to authenticated using (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_items.tenant_id and m.user_id=(select auth.uid()) and m.is_active))
  with check (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_items.tenant_id and m.user_id=(select auth.uid()) and m.is_active));
+create policy "members manage reservations" on public.reservations
+ for all to authenticated using (exists(select 1 from public.tenant_memberships m where m.tenant_id=reservations.tenant_id and m.user_id=(select auth.uid()) and m.is_active))
+ with check (exists(select 1 from public.tenant_memberships m where m.tenant_id=reservations.tenant_id and m.user_id=(select auth.uid()) and m.is_active));
 create policy "members manage dining tables" on public.dining_tables
  for all to authenticated using (exists(select 1 from public.tenant_memberships m where m.tenant_id=dining_tables.tenant_id and m.user_id=(select auth.uid()) and m.is_active))
  with check (exists(select 1 from public.tenant_memberships m where m.tenant_id=dining_tables.tenant_id and m.user_id=(select auth.uid()) and m.is_active));
@@ -208,8 +233,8 @@ create policy "members manage stock movements" on public.stock_movements
  for all to authenticated using (exists(select 1 from public.tenant_memberships m where m.tenant_id=stock_movements.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')))
  with check (exists(select 1 from public.tenant_memberships m where m.tenant_id=stock_movements.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')));
 
-grant select on public.tenants,public.tenant_memberships,public.branches,public.menu_categories,public.menu_items,public.dining_tables,public.orders,public.order_items,public.payments,public.inventory_items,public.stock_movements to authenticated;
-grant insert,update,delete on public.branches,public.menu_categories,public.menu_items,public.dining_tables,public.orders,public.order_items,public.payments,public.inventory_items,public.stock_movements to authenticated;
+grant select on public.tenants,public.tenant_memberships,public.branches,public.menu_categories,public.menu_items,public.dining_tables,public.orders,public.order_items,public.payments,public.inventory_items,public.stock_movements,public.reservations to authenticated;
+grant insert,update,delete on public.branches,public.menu_categories,public.menu_items,public.dining_tables,public.orders,public.order_items,public.payments,public.inventory_items,public.stock_movements,public.reservations to authenticated;
 
 -- Tenant creation is self-scoped: a user may create a tenant and add only themselves as its first owner.
 alter table public.tenants add column if not exists created_by uuid references auth.users(id) on delete set null;
