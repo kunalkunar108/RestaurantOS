@@ -65,8 +65,8 @@ export default function PublicBookingPage(){
   return()=>{live=false};
  },[info,branchSlug,slug,date,party,duration]);
 
- const minDate=dateInTimezone(info.timezone||"Asia/Kolkata");
- const maxDate=dateInTimezone(info.timezone||"Asia/Kolkata",60);
+ const minDate=dateInTimezone(info?.timezone||"Asia/Kolkata");
+ const maxDate=dateInTimezone(info?.timezone||"Asia/Kolkata",60);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(!info)return;
   setError("");
