@@ -29,3 +29,5 @@ create policy tenants_platform_admin_update on public.tenants for update to auth
 -- The current_tenant_plan helper is only for trusted trigger execution, not client-side tenant lookups.
 revoke all on function public.current_tenant_plan(uuid) from public,anon,authenticated;
 grant execute on function public.current_tenant_plan(uuid) to service_role;
+
+revoke all on function public.sync_platform_workspace_suspension() from public,anon,authenticated;
