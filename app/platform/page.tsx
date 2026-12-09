@@ -102,7 +102,7 @@ export default function PlatformPage() {
     try {
       const response = await fetch("/api/platform/onboard", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ name: onboardName, slug: onboardSlug, email: onboardEmail, phone: onboardPhone, business_kind: onboardKind, branch_name: onboardBranch, branch_slug: onboardBranchSlug, city: onboardCity, owner_user_id: onboardOwnerId || null, plan_id: onboardPlan || null }) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Could not onboard restaurant.");
+      if (!response.ok) throw new Error([result.error, result.detail, result.owner_user_id ? "Owner user ID: " + result.owner_user_id : ""].filter(Boolean).join(" "));
       setNotice(result.invitation_sent ? "Workspace created. Owner invitation sent by email; subscription is pending activation." : "Workspace created for the existing owner account; subscription is pending activation.");
       setOnboardName(""); setOnboardSlug(""); setOnboardEmail(""); setOnboardPhone(""); setOnboardBranch("Main Branch"); setOnboardBranchSlug("main-branch"); setOnboardCity(""); setOnboardOwnerId(""); setOnboardPlan("");
       await loadData();
