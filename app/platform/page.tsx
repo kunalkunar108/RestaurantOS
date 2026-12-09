@@ -41,6 +41,7 @@ export default function PlatformPage() {
   const [billingCycle, setBillingCycle] = useState("monthly");
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
+  const [graceUntil, setGraceUntil] = useState("");
   const [subNotes, setSubNotes] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("upi");
@@ -135,6 +136,8 @@ export default function PlatformPage() {
         tenant_id: selectedTenant, plan_id: subPlan, status: subStatus, billing_cycle: billingCycle,
         starts_at: startsAt ? new Date(startsAt).toISOString() : new Date().toISOString(),
         ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+        trial_ends_at: subStatus === "trial" && endsAt ? new Date(endsAt).toISOString() : null,
+        grace_until: subStatus === "past_due" && graceUntil ? new Date(graceUntil).toISOString() : null,
         notes: subNotes.trim() || null, created_by: session.user.id, updated_by: session.user.id,
       });
       if (insertError) throw insertError;
@@ -230,6 +233,7 @@ export default function PlatformPage() {
           <label>Billing cycle<select value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}>{["monthly","yearly","custom","complimentary"].map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
           <label>Starts at<input type="datetime-local" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label>
           <label>Expires at<input type="datetime-local" value={endsAt} onChange={e=>setEndsAt(e.target.value)}/></label>
+          {subStatus === "past_due" && <label>Grace period ends<input type="datetime-local" value={graceUntil} onChange={e=>setGraceUntil(e.target.value)}/></label>}
           <label style={{gridColumn:"1 / -1"}}>Internal notes<input value={subNotes} onChange={e=>setSubNotes(e.target.value)} placeholder="Activation details or agreement"/></label>
           <div><button className="btn primary" disabled={saving || !selectedTenant || !subPlan}>{saving?"Saving…":"Assign / replace subscription"}</button></div>
         </form>
