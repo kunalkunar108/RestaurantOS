@@ -47,6 +47,16 @@ export default function PlatformPage() {
   const [paymentMethod, setPaymentMethod] = useState("upi");
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
+  const [onboardName, setOnboardName] = useState("");
+  const [onboardSlug, setOnboardSlug] = useState("");
+  const [onboardEmail, setOnboardEmail] = useState("");
+  const [onboardPhone, setOnboardPhone] = useState("");
+  const [onboardKind, setOnboardKind] = useState("restaurant");
+  const [onboardBranch, setOnboardBranch] = useState("Main Branch");
+  const [onboardBranchSlug, setOnboardBranchSlug] = useState("main-branch");
+  const [onboardCity, setOnboardCity] = useState("");
+  const [onboardOwnerId, setOnboardOwnerId] = useState("");
+  const [onboardPlan, setOnboardPlan] = useState("");
 
   const selectedSubscription = useMemo(() => subscriptions.find(s => s.tenant_id === selectedTenant && currentStatuses.includes(s.status)) || null, [subscriptions, selectedTenant]);
 
@@ -86,6 +96,19 @@ export default function PlatformPage() {
     })();
     return () => { active = false; };
   }, []);
+
+  const submitOnboarding = async (event: React.FormEvent) => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/platform/onboard", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ name: onboardName, slug: onboardSlug, email: onboardEmail, phone: onboardPhone, business_kind: onboardKind, branch_name: onboardBranch, branch_slug: onboardBranchSlug, city: onboardCity, owner_user_id: onboardOwnerId || null, plan_id: onboardPlan || null }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not onboard restaurant.");
+      setNotice(result.invitation_sent ? "Workspace created. Owner invitation sent by email; subscription is pending activation." : "Workspace created for the existing owner account; subscription is pending activation.");
+      setOnboardName(""); setOnboardSlug(""); setOnboardEmail(""); setOnboardPhone(""); setOnboardBranch("Main Branch"); setOnboardBranchSlug("main-branch"); setOnboardCity(""); setOnboardOwnerId(""); setOnboardPlan("");
+      await loadData();
+    } catch (e: any) { setError(e.message || "Could not onboard restaurant."); }
+    finally { setSaving(false); }
+  };
 
   const resetPlan = () => {
     setEditingPlan(null); setPlanName(""); setPlanSlug(""); setPlanDescription("");
@@ -201,6 +224,23 @@ export default function PlatformPage() {
         <div className="stat"><div className="stathead">PENDING ACTIVATION</div><div className="statvalue">{subscriptions.filter(s => s.status === "pending_activation").length}</div><div className="trend">Awaiting plan assignment</div></div>
         <div className="stat"><div className="stathead">PAYMENT RECORDS</div><div className="statvalue">{payments.length}</div><div className="trend">Manual collections recorded</div></div>
       </div>
+      <section className="panel section-panel">
+        <div className="panel-heading"><div><h2>Onboard a restaurant</h2><p>Create an isolated workspace, invite its owner, create the first branch and leave subscription pending activation.</p></div></div>
+        <form onSubmit={submitOnboarding} style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,marginTop:16 }}>
+          <label>Restaurant / café name<input required value={onboardName} onChange={e=>{setOnboardName(e.target.value);if(!onboardSlug)setOnboardSlug(e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));}} placeholder="Example Bistro"/></label>
+          <label>Workspace slug<input required value={onboardSlug} onChange={e=>setOnboardSlug(e.target.value)} placeholder="example-bistro"/></label>
+          <label>Owner email<input type="email" required value={onboardEmail} onChange={e=>setOnboardEmail(e.target.value)} placeholder="owner@example.com"/></label>
+          <label>Owner phone<input value={onboardPhone} onChange={e=>setOnboardPhone(e.target.value)} placeholder="+91…"/></label>
+          <label>Business type<select value={onboardKind} onChange={e=>setOnboardKind(e.target.value)}><option value="restaurant">Restaurant</option><option value="cafe">Café</option></select></label>
+          <label>First branch name<input required value={onboardBranch} onChange={e=>{setOnboardBranch(e.target.value);setOnboardBranchSlug(e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));}}/></label>
+          <label>Branch slug<input required value={onboardBranchSlug} onChange={e=>setOnboardBranchSlug(e.target.value)}/></label>
+          <label>City<input value={onboardCity} onChange={e=>setOnboardCity(e.target.value)} placeholder="City"/></label>
+          <label>Initial plan (optional)<select value={onboardPlan} onChange={e=>setOnboardPlan(e.target.value)}><option value="">No plan — pending activation</option>{plans.filter(p=>p.is_active).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label style={{gridColumn:"1 / -1"}}>Existing Supabase Auth user ID (optional)<input value={onboardOwnerId} onChange={e=>setOnboardOwnerId(e.target.value)} placeholder="Leave blank to send an owner invitation"/></label>
+          <div style={{gridColumn:"1 / -1"}}><button className="btn primary" disabled={saving || !onboardName.trim() || !onboardEmail.trim()}>{saving?"Creating workspace…":"Create workspace and invite owner"}</button></div>
+        </form>
+        <p className="muted" style={{marginTop:10}}>Invitations require Supabase email delivery to be configured. Existing owner IDs must belong to the entered email. The new workspace remains pending activation; no customer payment or recurring charge is created.</p>
+      </section>
       <section className="panel section-panel">
         <div className="panel-heading"><div><h2>{editingPlan ? "Edit subscription plan" : "Create subscription plan"}</h2><p>Prices and entitlements are configurable; plans stay unpublished until activated.</p></div>{editingPlan && <button className="btn small" onClick={resetPlan}>Cancel edit</button>}</div>
         <form onSubmit={savePlan} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginTop: 16 }}>
