@@ -1,7 +1,7 @@
 param(
   [Parameter(Mandatory=$true)][string]$BackupFile,
   [Parameter(Mandatory=$true)][string]$AgeIdentityFile,
-  [Parameter(Mandatory=$true)][string]$TargetDatabaseUrl
+  [string]$TargetDatabaseUrl = $env:TARGET_DATABASE_URL
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,6 +10,7 @@ foreach ($tool in @("age", "psql")) {
     throw "Required tool '$tool' is not installed or not on PATH."
   }
 }
+if (-not $TargetDatabaseUrl) { throw "Set TARGET_DATABASE_URL to the new project Session Pooler connection string." }
 if (-not (Test-Path $BackupFile)) { throw "Backup file not found: $BackupFile" }
 if (-not (Test-Path $AgeIdentityFile)) { throw "Age identity file not found: $AgeIdentityFile" }
 
