@@ -73,7 +73,18 @@ Payments are records only. Recording a payment does not automatically extend sub
 - Configure actual Basic, Standard and Premium prices, numeric limits and explicit feature flags.
 - Finish a server-side reporting endpoint if reports need strict feature isolation from underlying order data.
 - Add comprehensive feature entitlements for remaining operational surfaces.
-- Add tenant lifecycle and subscription expiry notifications; delivery is not configured yet.
+## Subscription lifecycle notifications
+- A separate `platform_subscription_notification_outbox` tracks CURAKART subscription notices. It is not the restaurant reservation notification queue.
+- Events: trial ending in 7/1 days and trial end date; active subscription renewal in 7/3/1 days and validity end date; past-due grace period ending in 3/1 days and grace end date.
+- The daily Vercel Cron route is `/api/platform/subscription-notifications`, scheduled at 03:30 UTC (09:00 India time). It enqueues due events, claims up to 25 jobs and sends owner emails through Brevo.
+- The worker uses a server-side Supabase service-role key and a bearer secret. Set `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `BREVO_API_KEY`, and `BREVO_SENDER_EMAIL` in Vercel. `BREVO_SENDER_NAME` is optional. Verify the sender address/domain in Brevo before enabling delivery.
+- Delivery is retried up to five attempts with exponential backoff. Jobs left in processing for over 15 minutes can be reclaimed. The platform dashboard shows pending/processing, sent, failed and skipped counts.
+- Notices go to the first active workspace owner membership with a valid Auth email. Missing owner email is marked skipped.
+- No payment is collected, subscription is extended, or workspace is automatically suspended/reactivated by the notification worker. These actions remain manual platform operations.
+- Delivery is at-least-once: if Brevo accepts a message but the worker loses the response before recording success, a retry may send a duplicate. Monitor the queue and provider logs.
+- Actual delivery is not verified until Brevo credentials, a verified sender, Supabase service-role environment and Vercel cron deployment are configured.
+
+- Complete tenant lifecycle notification coverage and validate cron delivery in production.
 - Complete a subscription test matrix and validate administrator handover.
 - Configure service-role environment and Auth email delivery; complete owner bootstrap.
 - Run functional tests and a restore drill. CI build success is not functional verification.
