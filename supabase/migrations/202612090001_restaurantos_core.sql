@@ -210,3 +210,47 @@ create policy "members manage stock movements" on public.stock_movements
 
 grant select on public.tenants,public.tenant_memberships,public.branches,public.menu_categories,public.menu_items,public.dining_tables,public.orders,public.order_items,public.payments,public.inventory_items,public.stock_movements to authenticated;
 grant insert,update,delete on public.branches,public.menu_categories,public.menu_items,public.dining_tables,public.orders,public.order_items,public.payments,public.inventory_items,public.stock_movements to authenticated;
+
+-- Secure workspace onboarding: the authenticated creator becomes the first owner.
+create or replace function public.create_workspace(p_name text,p_slug text,p_kind public.business_kind,p_branch_name text default 'Main Branch')
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare v_user uuid := auth.uid(); v_tenant uuid;
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ if length(trim(coalesce(p_name,''))) < 2 then raise exception 'Business name is required'; end if;
+ if p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then raise exception 'Workspace slug must use lowercase letters, numbers and hyphens'; end if;
+ insert into public.tenants(name,slug,business_kind) values(trim(p_name),p_slug,p_kind) returning id into v_tenant;
+ insert into public.branches(tenant_id,name,slug) values(v_tenant,coalesce(nullif(trim(p_branch_name),''),'Main Branch'),'main');
+ insert into public.tenant_memberships(tenant_id,user_id,role) values(v_tenant,v_user,'owner');
+ return v_tenant;
+end;
+$$;
+revoke all on function public.create_workspace(text,text,public.business_kind,text) from public, anon;
+grant execute on function public.create_workspace(text,text,public.business_kind,text) to authenticated;
+grant usage on schema public to authenticated;
+
+-- Menu data is visible to every active member; only owners/managers can change it.
+drop policy if exists "members manage menu categories" on public.menu_categories;
+create policy "members read menu categories" on public.menu_categories for select to authenticated
+ using (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_categories.tenant_id and m.user_id=(select auth.uid()) and m.is_active));
+create policy "managers insert menu categories" on public.menu_categories for insert to authenticated
+ with check (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_categories.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')));
+create policy "managers update menu categories" on public.menu_categories for update to authenticated
+ using (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_categories.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')))
+ with check (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_categories.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')));
+create policy "managers delete menu categories" on public.menu_categories for delete to authenticated
+ using (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_categories.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')));
+drop policy if exists "members manage menu items" on public.menu_items;
+create policy "members read menu items" on public.menu_items for select to authenticated
+ using (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_items.tenant_id and m.user_id=(select auth.uid()) and m.is_active));
+create policy "managers insert menu items" on public.menu_items for insert to authenticated
+ with check (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_items.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')));
+create policy "managers update menu items" on public.menu_items for update to authenticated
+ using (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_items.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')))
+ with check (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_items.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')));
+create policy "managers delete menu items" on public.menu_items for delete to authenticated
+ using (exists(select 1 from public.tenant_memberships m where m.tenant_id=menu_items.tenant_id and m.user_id=(select auth.uid()) and m.is_active and m.role in ('owner','manager')));
