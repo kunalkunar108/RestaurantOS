@@ -1,0 +1,256 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+const supabase: any = createClient();
+type Plan = { id: string; slug: string; name: string; description: string | null; monthly_price: number | null; yearly_price: number | null; currency_code: string; limits: Record<string, unknown>; features: Record<string, unknown>; is_active: boolean; is_public: boolean; sort_order: number };
+type Tenant = { id: string; name: string; slug: string; phone: string | null; email: string | null; is_active: boolean; created_at: string };
+type Subscription = { id: string; tenant_id: string; plan_id: string | null; status: string; billing_cycle: string; starts_at: string | null; ends_at: string | null; trial_ends_at: string | null; notes: string | null; created_at: string };
+type Payment = { id: string; tenant_id: string; subscription_id: string; amount: number; payment_method: string; reference: string | null; paid_at: string; period_start: string | null; period_end: string | null };
+
+const currentStatuses = ["pending_activation", "trial", "active", "past_due", "suspended"];
+const statusLabel = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const dateInput = (value?: string | null) => value ? new Date(value).toISOString().slice(0, 16) : "";
+const money = (value: number | null, currency = "INR") => value == null ? "Not configured" : new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(value));
+
+export default function PlatformPage() {
+  const [session, setSession] = useState<any>(null);
+  const [adminRole, setAdminRole] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [selectedTenant, setSelectedTenant] = useState("");
+  const [editingPlan, setEditingPlan] = useState<string | null>(null);
+  const [planName, setPlanName] = useState("");
+  const [planSlug, setPlanSlug] = useState("");
+  const [planDescription, setPlanDescription] = useState("");
+  const [monthlyPrice, setMonthlyPrice] = useState("");
+  const [yearlyPrice, setYearlyPrice] = useState("");
+  const [planLimits, setPlanLimits] = useState("{}");
+  const [planFeatures, setPlanFeatures] = useState("{}");
+  const [planActive, setPlanActive] = useState(false);
+  const [planPublic, setPlanPublic] = useState(true);
+  const [subPlan, setSubPlan] = useState("");
+  const [subStatus, setSubStatus] = useState("active");
+  const [billingCycle, setBillingCycle] = useState("monthly");
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [subNotes, setSubNotes] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("upi");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentNotes, setPaymentNotes] = useState("");
+
+  const selectedSubscription = useMemo(() => subscriptions.find(s => s.tenant_id === selectedTenant && currentStatuses.includes(s.status)) || null, [subscriptions, selectedTenant]);
+
+  const loadData = async () => {
+    setLoading(true); setError("");
+    try {
+      const [planRes, tenantRes, subRes, payRes] = await Promise.all([
+        supabase.from("subscription_plans").select("*").order("sort_order").order("name"),
+        supabase.from("tenants").select("id,name,slug,phone,email,is_active,created_at").order("created_at", { ascending: false }),
+        supabase.from("tenant_subscriptions").select("*").order("created_at", { ascending: false }),
+        supabase.from("subscription_payments").select("*").order("paid_at", { ascending: false }).limit(200),
+      ]);
+      if (planRes.error) throw planRes.error;
+      if (tenantRes.error) throw tenantRes.error;
+      if (subRes.error) throw subRes.error;
+      if (payRes.error) throw payRes.error;
+      setPlans(planRes.data || []); setTenants(tenantRes.data || []);
+      setSubscriptions(subRes.data || []); setPayments(payRes.data || []);
+      if (!selectedTenant && tenantRes.data?.length) setSelectedTenant(tenantRes.data[0].id);
+    } catch (e: any) { setError(e.message || "Could not load platform data."); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!active) return;
+      setSession(data.session);
+      if (!data.session) { setLoading(false); return; }
+      const { data: admin, error: adminError } = await supabase.from("platform_admins").select("role").eq("user_id", data.session.user.id).maybeSingle();
+      if (!active) return;
+      if (adminError) setError(adminError.message);
+      if (!admin) { setLoading(false); return; }
+      setAdminRole(admin.role);
+      await loadData();
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const resetPlan = () => {
+    setEditingPlan(null); setPlanName(""); setPlanSlug(""); setPlanDescription("");
+    setMonthlyPrice(""); setYearlyPrice(""); setPlanLimits("{}"); setPlanFeatures("{}");
+    setPlanActive(false); setPlanPublic(true);
+  };
+
+  const editPlan = (plan: Plan) => {
+    setEditingPlan(plan.id); setPlanName(plan.name); setPlanSlug(plan.slug);
+    setPlanDescription(plan.description || ""); setMonthlyPrice(plan.monthly_price == null ? "" : String(plan.monthly_price));
+    setYearlyPrice(plan.yearly_price == null ? "" : String(plan.yearly_price));
+    setPlanLimits(JSON.stringify(plan.limits || {}, null, 2)); setPlanFeatures(JSON.stringify(plan.features || {}, null, 2));
+    setPlanActive(plan.is_active); setPlanPublic(plan.is_public);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const savePlan = async (event: React.FormEvent) => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      const limits = JSON.parse(planLimits); const features = JSON.parse(planFeatures);
+      if (!limits || Array.isArray(limits) || typeof limits !== "object" || !features || Array.isArray(features) || typeof features !== "object") throw new Error("Limits and features must each be a JSON object.");
+      const payload = {
+        name: planName.trim(), slug: planSlug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+        description: planDescription.trim() || null, monthly_price: monthlyPrice === "" ? null : Number(monthlyPrice),
+        yearly_price: yearlyPrice === "" ? null : Number(yearlyPrice), limits, features,
+        is_active: planActive, is_public: planPublic,
+      };
+      if (!payload.name || !payload.slug) throw new Error("Plan name and slug are required.");
+      if ((payload.monthly_price != null && payload.monthly_price < 0) || (payload.yearly_price != null && payload.yearly_price < 0)) throw new Error("Plan prices cannot be negative.");
+      const result = editingPlan
+        ? await supabase.from("subscription_plans").update(payload).eq("id", editingPlan)
+        : await supabase.from("subscription_plans").insert(payload);
+      if (result.error) throw result.error;
+      setNotice(editingPlan ? "Plan updated." : "Plan created."); resetPlan(); await loadData();
+    } catch (e: any) { setError(e.message || "Could not save plan."); }
+    finally { setSaving(false); }
+  };
+
+  const assignSubscription = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!selectedTenant || !subPlan) { setError("Select a restaurant and a plan."); return; }
+    setSaving(true); setError(""); setNotice("");
+    try {
+      if (selectedSubscription) {
+        const { error: closeError } = await supabase.from("tenant_subscriptions").update({ status: "cancelled", updated_by: session.user.id, notes: [selectedSubscription.notes, "Replaced by a new subscription assignment."].filter(Boolean).join("\n") }).eq("id", selectedSubscription.id);
+        if (closeError) throw closeError;
+      }
+      const { error: insertError } = await supabase.from("tenant_subscriptions").insert({
+        tenant_id: selectedTenant, plan_id: subPlan, status: subStatus, billing_cycle: billingCycle,
+        starts_at: startsAt ? new Date(startsAt).toISOString() : new Date().toISOString(),
+        ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+        notes: subNotes.trim() || null, created_by: session.user.id, updated_by: session.user.id,
+      });
+      if (insertError) throw insertError;
+      setNotice("Subscription assigned. Existing payment records were preserved."); setSubNotes(""); await loadData();
+    } catch (e: any) { setError(e.message || "Could not assign subscription."); }
+    finally { setSaving(false); }
+  };
+
+  const recordPayment = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selectedSubscription) { setError("Assign a current subscription before recording payment."); return; }
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount <= 0) { setError("Enter a valid payment amount."); return; }
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const { error: insertError } = await supabase.from("subscription_payments").insert({
+        tenant_id: selectedTenant, subscription_id: selectedSubscription.id, amount,
+        payment_method: paymentMethod, reference: paymentReference.trim() || null,
+        notes: paymentNotes.trim() || null, recorded_by: session.user.id,
+      });
+      if (insertError) throw insertError;
+      setPaymentAmount(""); setPaymentReference(""); setPaymentNotes("");
+      setNotice("Manual payment record saved. Subscription dates are not changed automatically."); await loadData();
+    } catch (e: any) { setError(e.message || "Could not record payment."); }
+    finally { setSaving(false); }
+  };
+
+  const toggleTenant = async (tenant: Tenant) => {
+    setSaving(true); setError(""); setNotice("");
+    const { error: updateError } = await supabase.from("tenants").update({ is_active: !tenant.is_active }).eq("id", tenant.id);
+    if (updateError) setError(updateError.message);
+    else { setNotice(tenant.is_active ? "Workspace access disabled." : "Workspace access restored."); await loadData(); }
+    setSaving(false);
+  };
+
+  if (loading) return <div className="app"><main className="main"><div className="content">Loading CURAKART platform console…</div></main></div>;
+  if (!session) return <div className="app"><main className="main"><div className="content"><h1>CURAKART Platform Console</h1><p>Sign in to RestaurantOS first, then open this page.</p><a className="btn primary" href="/">Go to sign in</a></div></main></div>;
+  if (!adminRole) return <div className="app"><main className="main"><div className="content" style={{ maxWidth: 760 }}>
+    <div className="pagehead"><div><div className="eyebrow">CURAKART · INTERNAL</div><h1>Platform access not configured</h1><p>This account is not yet registered as a platform administrator.</p></div></div>
+    <section className="panel section-panel"><h2>One-time owner setup</h2><p>Run this SQL once in the Supabase SQL Editor after replacing the email with the CURAKART owner's RestaurantOS login email:</p>
+      <pre style={{ whiteSpace: "pre-wrap", overflowX: "auto", padding: 14, borderRadius: 8, background: "var(--surface2)", fontSize: 11 }}>insert into public.platform_admins(user_id, role) select id, 'owner' from auth.users where lower(email)=lower('YOUR_LOGIN_EMAIL') on conflict (user_id) do update set role='owner';</pre>
+      <p className="muted">Only an existing authenticated account should be promoted. Do not expose this console or add restaurant users as platform admins.</p>
+      <a className="btn" href="/">Return to RestaurantOS</a>
+    </section>
+  </div></main></div>;
+
+  const currentPlan = plans.find(p => p.id === selectedSubscription?.plan_id);
+  const selectedTenantRecord = tenants.find(t => t.id === selectedTenant);
+  const tenantPayments = payments.filter(p => p.tenant_id === selectedTenant);
+
+  return <div className="app"><main className="main"><header className="topbar"><div className="crumb">CURAKART <span>/</span> <b>Platform console</b></div><div className="topright"><span className="date">{session.user.email}</span><a className="btn small" href="/">RestaurantOS</a><button className="btn small" onClick={() => void supabase.auth.signOut()}>Sign out</button></div></header>
+    <div className="content">
+      <div className="pagehead"><div><div className="eyebrow">SAAS OPERATIONS</div><h1>Platform management</h1><p>Manage plans, restaurant subscriptions and manually collected payments.</p></div><div className="headactions"><span className="live-pill">Administrator · {statusLabel(adminRole)}</span></div></div>
+      {error && <div className="toast" style={{ background: "#fff0ed", color: "#a33" }}>{error}<button onClick={() => setError("")}>×</button></div>}
+      {notice && <div className="toast">{notice}<button onClick={() => setNotice("")}>×</button></div>}
+      <div className="stats">
+        <div className="stat"><div className="stathead">RESTAURANT WORKSPACES</div><div className="statvalue">{tenants.length}</div><div className="trend">Tenant accounts registered</div></div>
+        <div className="stat"><div className="stathead">ACTIVE SUBSCRIPTIONS</div><div className="statvalue">{subscriptions.filter(s => s.status === "active").length}</div><div className="trend">Currently marked active</div></div>
+        <div className="stat"><div className="stathead">PENDING ACTIVATION</div><div className="statvalue">{subscriptions.filter(s => s.status === "pending_activation").length}</div><div className="trend">Awaiting plan assignment</div></div>
+        <div className="stat"><div className="stathead">PAYMENT RECORDS</div><div className="statvalue">{payments.length}</div><div className="trend">Manual collections recorded</div></div>
+      </div>
+      <section className="panel section-panel">
+        <div className="panel-heading"><div><h2>{editingPlan ? "Edit subscription plan" : "Create subscription plan"}</h2><p>Prices and entitlements are configurable; plans stay unpublished until activated.</p></div>{editingPlan && <button className="btn small" onClick={resetPlan}>Cancel edit</button>}</div>
+        <form onSubmit={savePlan} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, marginTop: 16 }}>
+          <label>Plan name<input required value={planName} onChange={e=>setPlanName(e.target.value)} placeholder="Basic"/></label>
+          <label>Plan slug<input required value={planSlug} onChange={e=>setPlanSlug(e.target.value)} placeholder="basic"/></label>
+          <label>Monthly price (INR)<input type="number" min="0" step="0.01" value={monthlyPrice} onChange={e=>setMonthlyPrice(e.target.value)} placeholder="Not set"/></label>
+          <label>Yearly price (INR)<input type="number" min="0" step="0.01" value={yearlyPrice} onChange={e=>setYearlyPrice(e.target.value)} placeholder="Not set"/></label>
+          <label style={{ gridColumn: "1 / -1" }}>Description<input value={planDescription} onChange={e=>setPlanDescription(e.target.value)} placeholder="Who this plan is for"/></label>
+          <label style={{ gridColumn: "1 / -1" }}>Usage limits · JSON<textarea rows={4} value={planLimits} onChange={e=>setPlanLimits(e.target.value)} spellCheck={false}/></label>
+          <label style={{ gridColumn: "1 / -1" }}>Feature entitlements · JSON<textarea rows={4} value={planFeatures} onChange={e=>setPlanFeatures(e.target.value)} spellCheck={false}/></label>
+          <label style={{ display:"flex",alignItems:"center",gap:8 }}><input type="checkbox" checked={planActive} onChange={e=>setPlanActive(e.target.checked)}/> Active / available for assignment</label>
+          <label style={{ display:"flex",alignItems:"center",gap:8 }}><input type="checkbox" checked={planPublic} onChange={e=>setPlanPublic(e.target.checked)}/> Show in public plan catalogue</label>
+          <div style={{ display:"flex",alignItems:"end",gap:8 }}><button className="btn primary" disabled={saving}>{saving?"Saving…":editingPlan?"Save plan":"Create plan"}</button></div>
+        </form>
+      </section>
+      <section className="panel section-panel"><div className="panel-heading"><div><h2>Plan catalogue</h2><p>Use JSON keys branches, staff, menu_items and monthly_orders for usage caps. Missing caps mean unlimited.</p></div></div>
+        <div className="table-scroll"><table><thead><tr><th>PLAN</th><th>MONTHLY</th><th>YEARLY</th><th>LIMITS</th><th>STATUS</th><th></th></tr></thead><tbody>
+          {plans.map(p=><tr key={p.id}><td><b>{p.name}</b><br/><small>{p.slug}</small></td><td>{money(p.monthly_price,p.currency_code)}</td><td>{money(p.yearly_price,p.currency_code)}</td><td>{Object.keys(p.limits||{}).length?Object.entries(p.limits).map(([k,v])=>k+": "+String(v)).join(" · "):"No caps configured"}</td><td><span className="status">{p.is_active?"Active":"Draft"}{p.is_public?" · Public":" · Internal"}</span></td><td><button className="btn small" onClick={()=>editPlan(p)}>Edit</button></td></tr>)}
+        </tbody></table></div>
+      </section>
+      <section className="panel section-panel"><div className="panel-heading"><div><h2>Restaurant subscriptions</h2><p>Assign a plan, set the validity period and suspend or reactivate workspace access.</p></div></div>
+        <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12,marginTop:14 }}>
+          <label>Restaurant workspace<select value={selectedTenant} onChange={e=>setSelectedTenant(e.target.value)}><option value="">Select restaurant</option>{tenants.map(t=><option key={t.id} value={t.id}>{t.name} · {t.slug}</option>)}</select></label>
+          <div><small className="muted">WORKSPACE STATUS</small><div style={{marginTop:8}}><b>{selectedTenantRecord?.is_active?"Enabled":"Disabled"}</b> {selectedTenantRecord && <button className="btn small" disabled={saving} onClick={()=>void toggleTenant(selectedTenantRecord)}>{selectedTenantRecord.is_active?"Suspend workspace":"Restore workspace"}</button>}</div></div>
+        </div>
+        {selectedTenantRecord && <div className="settings-list" style={{marginTop:12}}><div><small>CONTACT</small><b>{selectedTenantRecord.email || "No email"} · {selectedTenantRecord.phone || "No phone"}</b></div><div><small>CURRENT PLAN</small><b>{currentPlan?.name || "No plan assigned"} · {selectedSubscription?statusLabel(selectedSubscription.status):"Unassigned"}</b></div><div><small>VALIDITY</small><b>{selectedSubscription?.ends_at?new Date(selectedSubscription.ends_at).toLocaleString():"No expiry set"}</b></div></div>}
+        <form onSubmit={assignSubscription} style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginTop:16 }}>
+          <label>Plan<select required value={subPlan} onChange={e=>setSubPlan(e.target.value)}><option value="">Choose plan</option>{plans.filter(p=>p.is_active).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label>Status<select value={subStatus} onChange={e=>setSubStatus(e.target.value)}>{["active","trial","past_due","suspended","pending_activation"].map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
+          <label>Billing cycle<select value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}>{["monthly","yearly","custom","complimentary"].map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
+          <label>Starts at<input type="datetime-local" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label>
+          <label>Expires at<input type="datetime-local" value={endsAt} onChange={e=>setEndsAt(e.target.value)}/></label>
+          <label style={{gridColumn:"1 / -1"}}>Internal notes<input value={subNotes} onChange={e=>setSubNotes(e.target.value)} placeholder="Activation details or agreement"/></label>
+          <div><button className="btn primary" disabled={saving || !selectedTenant || !subPlan}>{saving?"Saving…":"Assign / replace subscription"}</button></div>
+        </form>
+      </section>
+      <section className="panel section-panel"><div className="panel-heading"><div><h2>Record manual payment</h2><p>Cash, UPI, bank transfer or other offline collections. Recording a payment does not automatically extend expiry.</p></div></div>
+        <form onSubmit={recordPayment} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginTop:14}}>
+          <label>Amount (INR)<input type="number" min="0.01" step="0.01" required value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)}/></label>
+          <label>Method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}>{["upi","cash","bank_transfer","cheque","other"].map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
+          <label>Reference / transaction ID<input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)}/></label>
+          <label>Notes<input value={paymentNotes} onChange={e=>setPaymentNotes(e.target.value)}/></label>
+          <div><button className="btn primary" disabled={saving || !selectedSubscription}>Record payment</button></div>
+        </form>
+        <div className="table-scroll" style={{marginTop:14}}><table><thead><tr><th>PAID AT</th><th>AMOUNT</th><th>METHOD</th><th>REFERENCE</th><th>NOTES</th></tr></thead><tbody>
+          {tenantPayments.map(p=><tr key={p.id}><td>{new Date(p.paid_at).toLocaleString()}</td><td><b>{money(p.amount)}</b></td><td>{statusLabel(p.payment_method)}</td><td>{p.reference||"—"}</td><td>{p.notes||"—"}</td></tr>)}
+          {!tenantPayments.length&&<tr><td colSpan={5} className="empty">No payments recorded for this workspace.</td></tr>}
+        </tbody></table></div>
+      </section>
+      <section className="panel section-panel"><div className="panel-heading"><div><h2>All workspaces</h2><p>Platform-level tenant metadata only. Restaurant orders, customers and operational records are not exposed here.</p></div></div>
+        <div className="table-scroll"><table><thead><tr><th>RESTAURANT</th><th>CREATED</th><th>SUBSCRIPTION</th><th>ACCOUNT</th><th></th></tr></thead><tbody>
+          {tenants.map(t=>{const s=subscriptions.find(x=>x.tenant_id===t.id&&currentStatuses.includes(x.status));const p=plans.find(x=>x.id===s?.plan_id);return <tr key={t.id}><td><b>{t.name}</b><br/><small>{t.slug}</small></td><td>{new Date(t.created_at).toLocaleDateString()}</td><td>{p?.name||"Unassigned"} · {s?statusLabel(s.status):"No record"}</td><td><span className="status">{t.is_active?"Enabled":"Disabled"}</span></td><td><button className="btn small" onClick={()=>{setSelectedTenant(t.id);window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});}}>Manage</button></td></tr>})}
+        </tbody></table></div>
+      </section>
+      <p className="muted" style={{marginTop:18}}>Signed in as platform {adminRole}. Plan prices are not prefilled. Only configure and activate a plan after CURAKART has decided its commercial terms.</p>
+    </div>
+  </main></div>;
+}
