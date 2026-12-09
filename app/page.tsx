@@ -255,7 +255,6 @@ export default function Home() {
 
   const updateOrder = async (order: Order) => {
     if (!workspace) return;
-    const next = order.status === "pending" ? "preparing" : order.status === "preparing" ? "ready" : order.status === "ready" ? "served" : "completed";
     const { error: updateError } = await supabase.rpc("advance_order_status", { p_order_id: order.id });
     if (updateError) setError(updateError.message); else await loadWorkspaceData(workspace, branchId);
   };
