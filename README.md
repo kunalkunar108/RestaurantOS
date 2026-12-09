@@ -76,7 +76,8 @@ Demo URL: https://restaurantos-demo-kunal-s-project.vercel.app
 - Complete end-to-end testing for every role and branch, including QR orders, reservations, payments, refunds/voids, inventory consumption and cancellation reversal.
 - Verify database backup and recovery procedures.
 - Configure the production domain and Supabase Auth redirect URLs.
-- Enable Supabase leaked-password protection and review Auth settings.
+- Set Supabase Auth minimum password length to at least 12 characters. The app enforces this for new sign-ups; configure the same limit in Supabase Auth settings so direct API sign-ups receive the same protection.
+- Supabase leaked-password protection (Have I Been Pwned checks) requires the Pro plan or above; this project is currently on the Free plan, so the setting cannot be enabled without a plan upgrade.
 - Review RLS policies and public RPC permissions after every schema change.
 - Configure and test external payment, messaging, email or printer integrations separately; these are not implied by the current core feature set.
 
