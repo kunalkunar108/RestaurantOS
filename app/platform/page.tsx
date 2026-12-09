@@ -227,7 +227,7 @@ export default function PlatformPage() {
       <section className="panel section-panel">
         <div className="panel-heading"><div><h2>Onboard a restaurant</h2><p>Create an isolated workspace, invite its owner, create the first branch and leave subscription pending activation.</p></div></div>
         <form onSubmit={submitOnboarding} style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,marginTop:16 }}>
-          <label>Restaurant / café name<input required value={onboardName} onChange={e=>{setOnboardName(e.target.value);if(!onboardSlug)setOnboardSlug(e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));}} placeholder="Example Bistro"/></label>
+          <label>Restaurant / café name<input required value={onboardName} onChange={e=>{setOnboardName(e.target.value);setOnboardSlug(e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));}} placeholder="Example Bistro"/></label>
           <label>Workspace slug<input required value={onboardSlug} onChange={e=>setOnboardSlug(e.target.value)} placeholder="example-bistro"/></label>
           <label>Owner email<input type="email" required value={onboardEmail} onChange={e=>setOnboardEmail(e.target.value)} placeholder="owner@example.com"/></label>
           <label>Owner phone<input value={onboardPhone} onChange={e=>setOnboardPhone(e.target.value)} placeholder="+91…"/></label>
