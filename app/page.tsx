@@ -6,7 +6,7 @@ import { BarChart3, Bell, ChefHat, ChevronDown, CircleDollarSign, Coffee, Grid2X
 
 type Workspace = { id: string; name: string; slug: string; business_kind: "restaurant" | "cafe"; role: string };
 type MenuItem = { id: string; name: string; description: string | null; price: number; is_available: boolean; category_id: string | null; menu_categories?: { name: string } | null };
-type Order = { id: string; order_number: number; status: string; channel: string; customer_name: string | null; total_amount: number; created_at: string; order_items?: { item_name: string; quantity: number }[] };
+type Order = { id: string; order_number: number; status: string; channel: string; customer_name: string | null; total_amount: number; created_at: string; table_id?: string | null; order_items?: { item_name: string; quantity: number }[] };
 type InventoryItem = { id: string; name: string; quantity: number; unit: string; reorder_level: number };
 type DiningTable = { id: string; label: string; capacity: number; area: string | null; is_active: boolean };
 
