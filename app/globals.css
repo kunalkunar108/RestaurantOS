@@ -34,3 +34,13 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}.sidebar{width:252
 .table-card>small{font-size:9px;color:var(--muted)}.table-card-actions{display:flex;gap:7px;margin-top:auto;padding-top:4px}
 .table-card-actions .btn{flex:1}
 .order-modal .inline-form select{background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:11px 12px;font-size:12px}
+
+/* Reservation management */
+.reservation-form{margin-top:0}
+.reservation-form input,.reservation-form select,.reservation-schedule input,.reservation-schedule select{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:8px;padding:10px 11px;font-size:11px;min-width:0}
+.reservation-form label{min-width:145px}
+.reservation-schedule{margin-top:16px}
+.reservation-schedule .panel-heading input{max-width:170px}
+.reservation-schedule td small{display:block;color:var(--muted);margin-top:4px;font-size:8px}
+.reservation-schedule td select{max-width:130px}
+@media(max-width:760px){.reservation-form label{min-width:100%}.reservation-schedule .panel-heading{align-items:flex-start;flex-wrap:wrap}.reservation-schedule .panel-heading input{max-width:100%}}
