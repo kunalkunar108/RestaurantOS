@@ -94,8 +94,8 @@ export async function GET(request: NextRequest) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey || !process.env.BREVO_API_KEY || !process.env.BREVO_SENDER_EMAIL) {
-    return NextResponse.json({ error: "Subscription notification worker is not configured." }, { status: 503 });
+  if (!url || !serviceKey) {
+    return NextResponse.json({ error: "Subscription notification database worker is not configured." }, { status: 503 });
   }
 
   const supabase = createClient(url, serviceKey, {
@@ -104,6 +104,12 @@ export async function GET(request: NextRequest) {
   const { data: enqueued, error: enqueueError } = await supabase.rpc("enqueue_due_subscription_notifications");
   if (enqueueError) {
     return NextResponse.json({ error: "Could not enqueue due subscription notifications." }, { status: 500 });
+  }
+  if (!process.env.BREVO_API_KEY || !process.env.BREVO_SENDER_EMAIL) {
+    return NextResponse.json({
+      error: "Brevo delivery is not configured. Due notices have been queued and will remain pending.",
+      enqueued: Number(enqueued || 0),
+    }, { status: 503 });
   }
 
   const { data: jobs, error: claimError } = await supabase.rpc("claim_platform_subscription_notifications", { p_limit: 10 });
