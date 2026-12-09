@@ -82,7 +82,7 @@ export default function PublicBookingPage(){
     <label>Full name<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/></label>
     <label>Mobile number<input required type="tel" inputMode="tel" minLength={8} maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+91 98765 43210"/></label>
     <div style={s.grid}><label>Number of guests<input required type="number" min="1" max={Math.max(1,info.total_capacity)} value={party} onChange={e=>setParty(e.target.value)}/></label><label>Duration<select value={duration} onChange={e=>setDuration(e.target.value)}><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label></div>
-    <div style={s.grid}><label>Preferred date<input required type="date" min={minDate} max={maxDate} value={date} onChange={e=>setDate(e.target.value)}/></label><label>Preferred time<input required type="time" value={time} onChange={e=>setTime(e.target.value)} /></label></div>
+    <div style={s.grid}><label>Preferred date<input required type="date" min={minDate} max={maxDate} value={date} onChange={e=>setDate(e.target.value)}/></label><label>Preferred time<input required type="time" min={date===minDate?minTime:undefined} value={time} onChange={e=>setTime(e.target.value)} /></label></div>
     <label>Special requests (optional)<textarea rows={3} maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Birthday, seating preferences, accessibility needs…"/></label>
     {error&&<p style={s.error}>{error}</p>}
     <button style={s.button} disabled={submitting}>{submitting?"Sending request…":"Request reservation"}</button>
