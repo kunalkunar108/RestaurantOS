@@ -89,3 +89,6 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}.sidebar{width:252
 .public-success,.public-menu-error,.public-menu-loading{max-width:500px;margin:12vh auto;background:#fff;padding:34px;border:1px solid #e4eae5;border-radius:18px;text-align:center}.public-success h1,.public-menu-error h1{font:800 28px Manrope,sans-serif}.public-success>strong{display:block;font-size:25px;margin:16px}.public-success button{display:block;width:100%;padding:13px;border:0;border-radius:10px;background:#176b4b;color:#fff;font-weight:800;margin:20px 0}.public-success small{color:#77847b}.public-success-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#eaf4ee;color:#176b4b;margin:auto;font-size:24px}
 .branch-qr{width:112px;height:112px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff;padding:5px}
 @media(max-width:650px){.public-items{grid-template-columns:1fr}.public-menu-intro{margin-top:30px}.public-checkout form{grid-template-columns:1fr}.public-checkout label:nth-child(3),.public-checkout form>button{grid-column:auto}.public-checkout-head{align-items:flex-start;flex-direction:column}.branch-qr{width:92px;height:92px}}
+
+.order-adjustments{margin:12px 0 4px;padding:10px;border-radius:10px;background:var(--surface2)}
+.order-adjustments label{max-width:180px}
