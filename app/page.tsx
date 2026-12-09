@@ -104,7 +104,6 @@ export default function Home() {
       if (entitlementError) throw entitlementError;
       const nextFeatureAccess = entitlementData?.feature_access || {};
       setFeatureAccess(nextFeatureAccess);
-      if ((active === "Inventory" && nextFeatureAccess.inventory === false) || (active === "Reservations" && nextFeatureAccess.reservations === false) || (active === "Reports" && nextFeatureAccess.reports === false)) setActive("Dashboard");
       const branch = branches?.find((b: any) => b.id === preferredBranch) || branches?.[0];
       if (!branch) throw new Error("No branch found for this workspace.");
       setBranchId(branch.id); setBranchName(branch.name);
