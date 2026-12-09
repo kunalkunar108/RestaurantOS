@@ -17,5 +17,5 @@ The final reservation insert independently validates that the selected time fall
 ## Current limits
 - Weekly recurring hours only; special holiday/one-off closures are not configured yet.
 - Overnight opening windows (for example 18:00–02:00) are not supported.
-- Capacity is calculated using the sum of active table seats. This is a conservative aggregate capacity model, not a table-combination/seat-map allocator.
+- Capacity is calculated using the sum of active table seats. It is an aggregate estimate, not a physical table-combination/seat-map allocator; unusual party sizes or table layouts can still require staff review and table assignment.
 - Public requests remain pending until staff confirms them.
