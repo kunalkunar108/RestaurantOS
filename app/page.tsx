@@ -2,13 +2,14 @@
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { BarChart3, Bell, ChefHat, ChevronDown, CircleDollarSign, Coffee, Grid2X2, LayoutDashboard, LogOut, Moon, Package, Plus, Search, Settings, ShoppingBag, Sun, Trash2, Utensils, Users, X } from "lucide-react";
+import { BarChart3, Bell, CalendarDays, ChefHat, ChevronDown, CircleDollarSign, Coffee, Grid2X2, LayoutDashboard, LogOut, Moon, Package, Plus, Search, Settings, ShoppingBag, Sun, Trash2, Utensils, Users, X } from "lucide-react";
 
 type Workspace = { id: string; name: string; slug: string; business_kind: "restaurant" | "cafe"; role: string };
 type MenuItem = { id: string; name: string; description: string | null; price: number; is_available: boolean; category_id: string | null; menu_categories?: { name: string } | null };
 type Order = { id: string; order_number: number; status: string; channel: string; customer_name: string | null; total_amount: number; created_at: string; table_id?: string | null; order_items?: { item_name: string; quantity: number }[] };
 type InventoryItem = { id: string; name: string; quantity: number; unit: string; reorder_level: number };
 type DiningTable = { id: string; label: string; capacity: number; area: string | null; is_active: boolean };
+type Reservation = { id: string; table_id: string | null; customer_name: string; customer_phone: string; party_size: number; reservation_at: string; duration_minutes: number; status: string; notes: string | null };
 
 const supabase: any = createClient();
 const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(n || 0));
@@ -33,6 +34,16 @@ export default function Home() {
   const [tableCapacity, setTableCapacity] = useState("4");
   const [tableArea, setTableArea] = useState("Main Hall");
   const [editingTableId, setEditingTableId] = useState<string | null>(null);
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [reservationName, setReservationName] = useState("");
+  const [reservationPhone, setReservationPhone] = useState("");
+  const [reservationParty, setReservationParty] = useState("2");
+  const [reservationDate, setReservationDate] = useState(new Date().toLocaleDateString("en-CA"));
+  const [reservationTime, setReservationTime] = useState("19:00");
+  const [reservationDuration, setReservationDuration] = useState("90");
+  const [reservationTable, setReservationTable] = useState("");
+  const [reservationNotes, setReservationNotes] = useState("");
+  const [reservationFilterDate, setReservationFilterDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [active, setActive] = useState("Dashboard");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [busy, setBusy] = useState(false);
@@ -64,16 +75,19 @@ export default function Home() {
       const branch = branches?.find((b: any) => b.id === preferredBranch) || branches?.[0];
       if (!branch) throw new Error("No branch found for this workspace.");
       setBranchId(branch.id); setBranchName(branch.name);
-      const [menuRes, orderRes, stockRes, tablesRes] = await Promise.all([
+      const [menuRes, orderRes, stockRes, tablesRes, reservationsRes] = await Promise.all([
         supabase.from("menu_items").select("id,name,description,price,is_available,category_id,menu_categories(name)").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("name"),
         supabase.from("orders").select("id,order_number,status,channel,customer_name,total_amount,created_at,table_id,order_items(item_name,quantity)").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("created_at", { ascending: false }).limit(100),
         supabase.from("inventory_items").select("id,name,quantity,unit,reorder_level").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("name"),
-        supabase.from("dining_tables").select("id,label,capacity,area,is_active").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("label")
+        supabase.from("dining_tables").select("id,label,capacity,area,is_active").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("label"),
+        supabase.from("reservations").select("id,table_id,customer_name,customer_phone,party_size,reservation_at,duration_minutes,status,notes").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("reservation_at")
       ]);
       if (menuRes.error) throw menuRes.error;
       if (orderRes.error) throw orderRes.error;
       if (stockRes.error) throw stockRes.error;
       if (tablesRes.error) throw tablesRes.error;
+      if (reservationsRes.error) throw reservationsRes.error;
+      setReservations((reservationsRes.data || []) as Reservation[]);
       setDiningTables((tablesRes.data || []) as DiningTable[]);
       setMenu((menuRes.data || []) as unknown as MenuItem[]);
       setOrders((orderRes.data || []) as unknown as Order[]);
@@ -254,6 +268,30 @@ export default function Home() {
     if (updateError) setError(updateError.message); else await loadWorkspaceData(workspace, branchId);
   };
 
+  const createReservation = async (e: FormEvent) => {
+    e.preventDefault(); if (!workspace || !branchId) return;
+    const party = Number(reservationParty); const duration = Number(reservationDuration);
+    if (!reservationName.trim() || !reservationPhone.trim() || party < 1 || duration < 15) { setError("Enter valid guest details, party size and duration."); return; }
+    const selectedTable = reservationTable ? diningTables.find(t => t.id === reservationTable) : null;
+    if (selectedTable && selectedTable.capacity < party) { setError("Selected table does not have enough seats."); return; }
+    const reservationAt = new Date(reservationDate + "T" + reservationTime).toISOString();
+    if (new Date(reservationAt).getTime() < Date.now() - 60000) { setError("Reservation time must be in the future."); return; }
+    setBusy(true); setError("");
+    try {
+      const { error: insertError } = await supabase.from("reservations").insert({ tenant_id: workspace.id, branch_id: branchId, table_id: reservationTable || null, customer_name: reservationName.trim(), customer_phone: reservationPhone.trim(), party_size: party, reservation_at: reservationAt, duration_minutes: duration, notes: reservationNotes.trim() || null, status: "pending" });
+      if (insertError) throw insertError;
+      setReservationName(""); setReservationPhone(""); setReservationParty("2"); setReservationTable(""); setReservationNotes("");
+      await loadWorkspaceData(workspace, branchId); setMessage("Reservation created.");
+    } catch (e: any) { setError(e.message || "Could not create reservation."); }
+    finally { setBusy(false); }
+  };
+
+  const updateReservationStatus = async (reservation: Reservation, status: string) => {
+    if (!workspace) return;
+    const { error: updateError } = await supabase.from("reservations").update({ status }).eq("id", reservation.id).eq("tenant_id", workspace.id);
+    if (updateError) setError(updateError.message); else { await loadWorkspaceData(workspace, branchId); setMessage("Reservation marked " + status + "."); }
+  };
+
   const addStock = async (e: FormEvent) => {
     e.preventDefault(); if (!workspace || !branchId) return;
     const { error: stockError } = await supabase.from("inventory_items").insert({ tenant_id: workspace.id, branch_id: branchId, name: newStockName, quantity: Number(newStockQty), unit: newStockUnit, reorder_level: 2 });
@@ -272,7 +310,7 @@ export default function Home() {
   return <div className={"app " + theme}>
     <aside className="sidebar"><div className="brand"><div className="brandmark">R</div><span>Restaurant<span className="brandgreen">OS</span><small>BY CURAKART</small></span></div>
       {workspaces.length > 0 && <div className="workspace-picker"><label>WORKSPACE</label><select value={workspace?.id || ""} onChange={e => void switchWorkspace(e.target.value)}>{workspaces.map(w => <option key={w.id} value={w.id}>{w.name} · {w.business_kind}</option>)}</select><button className="add-workspace" onClick={() => setShowWorkspaceForm(true)}><Plus size={13}/> Add workspace</button></div>}
-      <div className="navlabel">OPERATIONS</div>{[[ "Dashboard", LayoutDashboard ],["Orders",ShoppingBag],["Kitchen display",ChefHat],["Tables",Grid2X2],["Menu",Utensils],["Inventory",Package],["Customers",Users],["Reports",BarChart3],["Settings",Settings]].map(([name, Icon]: any) => <button key={name} className={"navitem " + (active === name ? "active" : "")} onClick={() => setActive(name)}><Icon size={17}/>{name}</button>)}
+      <div className="navlabel">OPERATIONS</div>{[[ "Dashboard", LayoutDashboard ],["Orders",ShoppingBag],["Kitchen display",ChefHat],["Tables",Grid2X2],["Reservations",CalendarDays],["Menu",Utensils],["Inventory",Package],["Customers",Users],["Reports",BarChart3],["Settings",Settings]].map(([name, Icon]: any) => <button key={name} className={"navitem " + (active === name ? "active" : "")} onClick={() => setActive(name)}><Icon size={17}/>{name}</button>)}
       <div className="sidebarfoot"><div className="planline"><span className="live-dot"/>Connected workspace</div><div className="muted">Live database · Tenant-scoped access</div><button className="add-workspace" onClick={() => void supabase.auth.signOut()}><LogOut size={13}/> Sign out</button></div>
     </aside>
     <main className="main"><header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="topright"><span className="date">{session.user.email}</span><button className="iconbtn" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label="Toggle theme">{theme === "light" ? <Moon size={17}/> : <Sun size={17}/>}</button><div className="avatar">{(session.user.email || "U").slice(0,2).toUpperCase()}</div></div></header>
@@ -287,6 +325,7 @@ export default function Home() {
         {active === "Menu" && <><div className="section-intro"><div><h2>Digital menu</h2><p>Changes are saved to your Supabase database.</p></div></div><section className="panel"><form className="inline-form" onSubmit={addMenuItem}><label>Item name<input required value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder="e.g. Paneer Tikka"/></label><label>Category<input required value={newItemCategory} onChange={e => setNewItemCategory(e.target.value)} placeholder="Starters"/></label><label>Price (₹)<input type="number" min="0" step="1" required value={newItemPrice} onChange={e => setNewItemPrice(e.target.value)}/></label><button className="btn primary" disabled={busy}><Plus size={14}/> Add item</button></form></section><div className="menu-grid">{menu.map(m => <article className="menu-card" key={m.id}><div className="food-content"><span className="food-category">{m.menu_categories?.name || "Menu"}</span><h3>{m.name}</h3><p>{m.description || "—"}</p><div className="food-bottom"><b>{money(m.price)}</b><button className="iconbtn" aria-label="Delete menu item" onClick={() => void deleteMenuItem(m.id)}><Trash2 size={15}/></button></div></div></article>)}</div>{menu.length === 0 && <div className="empty">No menu items yet. Add your first item above.</div>}</>}
         {active === "Inventory" && <><div className="section-intro"><div><h2>Inventory</h2><p>Track stock and identify items below reorder level.</p></div></div><section className="panel"><form className="inline-form" onSubmit={addStock}><label>Ingredient<input required value={newStockName} onChange={e => setNewStockName(e.target.value)} placeholder="e.g. Coffee beans"/></label><label>Quantity<input type="number" min="0" step="0.1" required value={newStockQty} onChange={e => setNewStockQty(e.target.value)}/></label><label>Unit<input required value={newStockUnit} onChange={e => setNewStockUnit(e.target.value)}/></label><button className="btn primary"><Plus size={14}/> Add stock</button></form></section><section className="panel section-panel table-scroll"><table><thead><tr><th>ITEM</th><th>QUANTITY</th><th>UNIT</th><th>REORDER AT</th><th>STATUS</th></tr></thead><tbody>{inventory.map(i => <tr key={i.id}><td>{i.name}</td><td>{i.quantity}</td><td>{i.unit}</td><td>{i.reorder_level}</td><td><span className={"status " + (i.quantity <= i.reorder_level ? "preparing" : "served")}>{i.quantity <= i.reorder_level ? "Low stock" : "Healthy"}</span></td></tr>)}</tbody></table>{inventory.length === 0 && <div className="empty">No inventory records yet.</div>}</section></>}
         {active === "Tables" && <><div className="section-intro"><div><h2>Table management</h2><p>Manage seating by area and see live occupancy from active dine-in orders.</p></div><span className="live-pill">{diningTables.filter(t => t.is_active).length} active tables</span></div><section className="panel"><form className="inline-form" onSubmit={saveDiningTable}><label>Table name / number<input required value={tableLabel} onChange={e => setTableLabel(e.target.value)} placeholder="e.g. Table 01"/></label><label>Seating capacity<input type="number" min="1" max="30" required value={tableCapacity} onChange={e => setTableCapacity(e.target.value)}/></label><label>Area / section<input value={tableArea} onChange={e => setTableArea(e.target.value)} placeholder="Main Hall / Outdoor"/></label><button className="btn primary" disabled={busy}><Plus size={14}/>{editingTableId ? "Save changes" : "Add table"}</button>{editingTableId && <button type="button" className="btn" onClick={() => {setEditingTableId(null);setTableLabel("");setTableCapacity("4");setTableArea("Main Hall");}}>Cancel edit</button>}</form></section><div className="floor-grid">{diningTables.map(t => {const occupiedOrder = orders.find(o => o.table_id === t.id && !["served","completed","cancelled"].includes(o.status)); return <article className={"table-card " + (occupiedOrder ? "occupied" : "") + (!t.is_active ? " inactive" : "")} key={t.id}><div className="table-card-top"><b>{t.label}</b><span className={"status " + (occupiedOrder ? "preparing" : t.is_active ? "served" : "")}>{!t.is_active ? "Inactive" : occupiedOrder ? "Occupied" : "Available"}</span></div><small>{t.capacity} seats · {t.area || "General"}</small>{occupiedOrder && <small>Order #{occupiedOrder.order_number} · {money(occupiedOrder.total_amount)}</small>}<div className="table-card-actions"><button className="btn small" onClick={() => editDiningTable(t)}>Edit</button><button className="btn small" onClick={() => void toggleDiningTable(t)}>{t.is_active ? "Disable" : "Enable"}</button></div></article>;})}</div>{diningTables.length === 0 && <div className="empty">No tables configured. Add your first dining table above.</div>}<div className="legend"><span><i/> Available</span><span><i className="occupied-dot"/> Occupied</span></div></>}
+        {active === "Reservations" && <><div className="section-intro"><div><h2>Reservations</h2><p>Manage guest bookings and avoid overlapping table bookings.</p></div><span className="live-pill">{reservations.filter(r => r.status === "pending" || r.status === "confirmed").length} upcoming / awaiting</span></div><section className="panel"><form className="inline-form" onSubmit={createReservation}><label>Guest name<input required value={reservationName} onChange={e => setReservationName(e.target.value)} placeholder="Customer name"/></label><label>Phone number<input required type="tel" value={reservationPhone} onChange={e => setReservationPhone(e.target.value)} placeholder="+91 98765 43210"/></label><label>Guests<input required type="number" min="1" max="50" value={reservationParty} onChange={e => setReservationParty(e.target.value)}/></label><label>Date<input required type="date" min={new Date().toLocaleDateString("en-CA")} value={reservationDate} onChange={e => setReservationDate(e.target.value)}/></label><label>Time<input required type="time" value={reservationTime} onChange={e => setReservationTime(e.target.value)}/></label><label>Duration<select value={reservationDuration} onChange={e => setReservationDuration(e.target.value)}><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label><label>Assign table (optional)<select value={reservationTable} onChange={e => setReservationTable(e.target.value)}><option value="">Assign later</option>{diningTables.filter(t => t.is_active && t.capacity >= Number(reservationParty)).map(t => <option key={t.id} value={t.id}>{t.label} · {t.capacity} seats · {t.area || "General"}</option>)}</select></label><label>Notes<input value={reservationNotes} onChange={e => setReservationNotes(e.target.value)} placeholder="Occasion, preferences…"/></label><button className="btn primary" disabled={busy}><Plus size={14}/> Create reservation</button></form></section><section className="panel section-panel"><div className="panel-heading wrap"><div><h2>Booking schedule</h2><p>Filter reservations by service date.</p></div><input type="date" value={reservationFilterDate} onChange={e => setReservationFilterDate(e.target.value)}/></div><div className="table-scroll"><table><thead><tr><th>TIME</th><th>GUEST</th><th>PHONE</th><th>PARTY</th><th>TABLE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>{reservations.filter(r => new Date(r.reservation_at).toLocaleDateString("en-CA") === reservationFilterDate).map(r => <tr key={r.id}><td><b>{new Date(r.reservation_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</b><br/><small>{r.duration_minutes} min</small></td><td>{r.customer_name}</td><td>{r.customer_phone}</td><td>{r.party_size}</td><td>{diningTables.find(t => t.id === r.table_id)?.label || "Unassigned"}</td><td><span className={"status " + (r.status === "pending" ? "preparing" : r.status === "cancelled" ? "" : "served")}>{labelStatus(r.status)}</span></td><td><select aria-label={"Update reservation for " + r.customer_name} value={r.status} onChange={e => void updateReservationStatus(r,e.target.value)}><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="seated">Seated</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></td></tr>)}</tbody></table>{reservations.filter(r => new Date(r.reservation_at).toLocaleDateString("en-CA") === reservationFilterDate).length === 0 && <div className="empty">No reservations for this date.</div>}</div></section></>}
         {active === "Customers" && <section className="panel section-panel"><h2>Customers</h2><p>Customer profiles will be derived from customer details on orders.</p><div className="empty">No separate customer CRM table has been added yet.</div></section>}
         {active === "Reports" && <section className="panel section-panel"><h2>Reports</h2><div className="stats compact"><div className="stat"><div className="stathead">Revenue · loaded orders</div><div className="statvalue">{money(orders.reduce((s,o) => s + Number(o.total_amount),0))}</div></div><div className="stat"><div className="stathead">Orders loaded</div><div className="statvalue">{orders.length}</div></div><div className="stat"><div className="stathead">Average order</div><div className="statvalue">{money(orders.length ? orders.reduce((s,o) => s + Number(o.total_amount),0) / orders.length : 0)}</div></div><div className="stat"><div className="stathead">Menu items</div><div className="statvalue">{menu.length}</div></div></div></section>}
         {active === "Settings" && <section className="panel section-panel"><h2>Workspace settings</h2><div className="settings-list"><div><small>BUSINESS</small><b>{workspace.name}</b></div><div><small>TYPE</small><b>{workspace.business_kind}</b></div><div><small>BRANCH</small><b>{branchName}</b></div><div><small>YOUR ROLE</small><b>{workspace.role}</b></div><div><small>DATABASE</small><b className="green">Connected · Supabase</b></div><div><small>AUTHENTICATION</small><b className="green">Signed in</b></div></div></section>}
