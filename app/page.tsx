@@ -85,7 +85,7 @@ export default function Home() {
       setSession(data.session); setAuthReady(true);
       if (data.session?.user) void loadMemberships(data.session.user.id);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((_event: string, nextSession: any) => {
       setSession(nextSession);
       if (nextSession?.user) void loadMemberships(nextSession.user.id);
       else { setWorkspace(null); setWorkspaces([]); setOrders([]); setMenu([]); setInventory([]); }
