@@ -89,6 +89,10 @@ declare v_tenant_id uuid; v_plan record; v_limit numeric; v_count bigint; v_key 
 begin
   v_tenant_id:=new.tenant_id;
   if v_tenant_id is null then return new; end if;
+  if tg_op='UPDATE' then
+    if tg_table_name='branches' and (old.is_active=true or new.is_active=false) then return new; end if;
+    if tg_table_name='tenant_memberships' and (old.is_active=true or new.is_active=false) then return new; end if;
+  end if;
   if not exists(select 1 from public.tenants t where t.id=v_tenant_id and t.is_active) then
     raise exception 'This workspace is disabled. Contact CURAKART.';
   end if;
