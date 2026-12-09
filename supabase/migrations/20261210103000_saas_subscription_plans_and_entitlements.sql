@@ -130,9 +130,9 @@ returns trigger language plpgsql set search_path=''
 as $$ begin new.updated_at=now(); return new; end; $$;
 
 drop trigger if exists enforce_plan_branch_limit on public.branches;
-create trigger enforce_plan_branch_limit before insert on public.branches for each row execute function public.enforce_tenant_plan_entitlements();
+create trigger enforce_plan_branch_limit before insert or update of is_active on public.branches for each row execute function public.enforce_tenant_plan_entitlements();
 drop trigger if exists enforce_plan_staff_limit on public.tenant_memberships;
-create trigger enforce_plan_staff_limit before insert on public.tenant_memberships for each row execute function public.enforce_tenant_plan_entitlements();
+create trigger enforce_plan_staff_limit before insert or update of is_active on public.tenant_memberships for each row execute function public.enforce_tenant_plan_entitlements();
 drop trigger if exists enforce_plan_menu_item_limit on public.menu_items;
 create trigger enforce_plan_menu_item_limit before insert on public.menu_items for each row execute function public.enforce_tenant_plan_entitlements();
 drop trigger if exists enforce_plan_monthly_order_limit on public.orders;
