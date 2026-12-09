@@ -31,7 +31,7 @@ Keep the identity file private and offline. Copy the printed `age1...` public re
 Run a backup:
 
 ```powershell
-$env:SUPABASE_DB_URL = "YOUR_SESSION_POOLER_CONNECTION_STRING"
+$env:SUPABASE_DB_URL = Read-Host "Paste the source Session Pooler connection string"
 $env:BACKUP_AGE_RECIPIENT = "age1YOUR_PUBLIC_RECIPIENT"
 ./scripts/backup.ps1
 ```
