@@ -5,7 +5,9 @@ import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 const supabase:any=createClient();
-type PublicInfo={tenant:{name:string;kind:string};branch:{id:string;name:string;slug:string;city:string|null;phone:string|null};max_party_size:number;total_capacity:number};
+type PublicInfo={tenant:{name:string;kind:string};branch:{id:string;name:string;slug:string;city:string|null;phone:string|null};timezone:string;max_party_size:number;total_capacity:number;opening_hours:{day_of_week:number;opens_at:string;closes_at:string;slot_interval_minutes:number;is_closed:boolean}[]};
+type AvailableSlot={time:string;starts_at:string};
+function zonedDateTimeToIso(date:string,time:string,timeZone:string){const [y,m,d]=date.split("-").map(Number);const [hh,mm]=time.split(":").map(Number);const naive=Date.UTC(y,m-1,d,hh,mm);const parts=new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(naive));const get=(k:string)=>Number(parts.find(p=>p.type===k)?.value||0);const represented=Date.UTC(get("year"),get("month")-1,get("day"),get("hour"),get("minute"));return new Date(naive-(represented-naive)).toISOString();}
 
 function localDate(offsetDays=0){
  const d=new Date();d.setDate(d.getDate()+offsetDays);
@@ -29,7 +31,9 @@ export default function PublicBookingPage(){
  const [phone,setPhone]=useState("");
  const [party,setParty]=useState("2");
  const [date,setDate]=useState(localDate());
- const [time,setTime]=useState(localTimePlus(2));
+ const [time,setTime]=useState("");
+ const [slots,setSlots]=useState<AvailableSlot[]>([]);
+ const [slotsLoading,setSlotsLoading]=useState(false);
  const [duration,setDuration]=useState("90");
  const [notes,setNotes]=useState("");
 
@@ -49,13 +53,23 @@ export default function PublicBookingPage(){
   return()=>{live=false};
  },[slug,branchSlug]);
 
+ useEffect(()=>{
+  if(!info||!branchSlug||!date||Number(party)<1)return;
+  let live=true;setSlotsLoading(true);setSlots([]);
+  supabase.rpc("get_public_reservation_slots",{p_tenant_slug:slug,p_branch_slug:info.branch.slug,p_service_date:date,p_party_size:Number(party),p_duration_minutes:Number(duration)})
+   .then(({data,error}:any)=>{if(!live)return;if(error){setError(error.message);setSlots([]);}else{const available=(data||[]) as AvailableSlot[];setSlots(available);setTime(current=>available.some(x=>x.time===current)?current:(available[0]?.time||""));}})
+   .finally(()=>{if(live)setSlotsLoading(false);});
+  return()=>{live=false};
+ },[info,branchSlug,slug,date,party,duration]);
+
  const minDate=useMemo(()=>localDate(),[]);
  const maxDate=useMemo(()=>localDate(60),[]);
  const minTime=useMemo(()=>date===minDate?localTimePlus(1):"00:00",[date,minDate]);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(!info)return;
   setError("");
-  const requestedAt=new Date(date+"T"+time);
+  if(!time||!slots.some(slot=>slot.time===time)){setError("Choose one of the currently available time slots.");return;}
+  const requestedAt=new Date(zonedDateTimeToIso(date,time,info.timezone||"Asia/Kolkata"));
   if(Number.isNaN(requestedAt.getTime())||requestedAt.getTime()<Date.now()+30*60000){setError("Choose a time at least 30 minutes from now.");return;}
   if(requestedAt.getTime()>Date.now()+60*24*60*60000){setError("Bookings are limited to the next 60 days.");return;}
   setSubmitting(true);
@@ -84,10 +98,10 @@ export default function PublicBookingPage(){
     <label>Full name<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/></label>
     <label>Mobile number<input required type="tel" inputMode="tel" minLength={8} maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+91 98765 43210"/></label>
     <div style={s.grid}><label>Number of guests<input required type="number" min="1" max={Math.max(1,info.total_capacity)} value={party} onChange={e=>setParty(e.target.value)}/></label><label>Duration<select value={duration} onChange={e=>setDuration(e.target.value)}><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label></div>
-    <div style={s.grid}><label>Preferred date<input required type="date" min={minDate} max={maxDate} value={date} onChange={e=>setDate(e.target.value)}/></label><label>Preferred time<input required type="time" min={date===minDate?minTime:undefined} value={time} onChange={e=>setTime(e.target.value)} /></label></div>
+    <div style={s.grid}><label>Preferred date<input required type="date" min={minDate} max={maxDate} value={date} onChange={e=>setDate(e.target.value)}/></label><label>Available time<select required value={time} disabled={slotsLoading||slots.length===0} onChange={e=>setTime(e.target.value)}><option value="">{slotsLoading?"Checking availability…":slots.length?"Select a time":"No available slots"}</option>{slots.map(slot=><option key={slot.time} value={slot.time}>{new Date(zonedDateTimeToIso(date,slot.time,info.timezone||"Asia/Kolkata")).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</option>)}</select></label></div><p style={s.small}>{slotsLoading?"Checking live availability…":slots.length?slots.length+" available time slots for this date.": "No available reservation times for this date and guest count. Try another date or party size."}</p>
     <label>Special requests (optional)<textarea rows={3} maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Birthday, seating preferences, accessibility needs…"/></label>
     {error&&<p style={s.error}>{error}</p>}
-    <button style={s.button} disabled={submitting}>{submitting?"Sending request…":"Request reservation"}</button>
+    <button style={s.button} disabled={submitting||slotsLoading||!time||!slots.some(slot=>slot.time===time)}>{submitting?"Sending request…":"Request reservation"}</button>
    </form>
    <p style={s.foot}>Submitting a request does not guarantee a table. Your reservation remains pending until the restaurant confirms it. No advance payment is collected here.</p>
   </section>
