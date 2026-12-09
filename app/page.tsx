@@ -80,7 +80,7 @@ export default function Home() {
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data }: { data: any }) => {
       if (!mounted) return;
       setSession(data.session); setAuthReady(true);
       if (data.session?.user) void loadMemberships(data.session.user.id);
