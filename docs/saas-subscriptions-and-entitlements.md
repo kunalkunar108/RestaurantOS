@@ -76,7 +76,7 @@ Payments are records only. Recording a payment does not automatically extend sub
 ## Subscription lifecycle notifications
 - A separate `platform_subscription_notification_outbox` tracks CURAKART subscription notices. It is not the restaurant reservation notification queue.
 - Events: trial ending in 7/1 days and trial end date; active subscription renewal in 7/3/1 days and validity end date; past-due grace period ending in 3/1 days and grace end date.
-- The daily Vercel Cron route is `/api/platform/subscription-notifications`, scheduled at 03:30 UTC (09:00 India time). It enqueues due events, claims up to 25 jobs and sends owner emails through Brevo.
+- The daily Vercel Cron route is `/api/platform/subscription-notifications`, scheduled at 03:30 UTC (09:00 India time). It enqueues due events, claims up to 10 jobs per run and sends owner emails through Brevo in a bounded concurrent batch.
 - The worker uses a server-side Supabase service-role key and a bearer secret. Set `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `BREVO_API_KEY`, and `BREVO_SENDER_EMAIL` in Vercel. `BREVO_SENDER_NAME` is optional. Verify the sender address/domain in Brevo before enabling delivery.
 - Delivery is retried up to five attempts with exponential backoff. Jobs left in processing for over 15 minutes can be reclaimed. The platform dashboard shows pending/processing, sent, failed and skipped counts.
 - Notices go to the first active workspace owner membership with a valid Auth email. Missing owner email is marked skipped.
