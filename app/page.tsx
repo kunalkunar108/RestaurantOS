@@ -97,7 +97,7 @@ export default function Home() {
     e.preventDefault(); setAuthError(""); setBusy(true);
     try {
       if (authMode === "signup") {
-        const { data, error: signError } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+        const { data, error: signError } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: "https://restaurantos-demo-kunal-s-project.vercel.app" } });
         if (signError) throw signError;
         if (!data.session) setAuthError("Account created. Check your email to confirm, then sign in.");
         else setMessage("Account created. Set up your first workspace.");
