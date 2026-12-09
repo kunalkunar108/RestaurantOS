@@ -13,6 +13,13 @@ function localDate(offsetDays=0){
  const d=new Date();d.setDate(d.getDate()+offsetDays);
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 }
+function dateInTimezone(timeZone:string,offsetDays=0){
+ const now=new Date();
+ const parts=new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+ const value=(k:string)=>Number(parts.find(p=>p.type===k)?.value||0);
+ const d=new Date(Date.UTC(value("year"),value("month")-1,value("day")+offsetDays));
+ return [d.getUTCFullYear(),String(d.getUTCMonth()+1).padStart(2,"0"),String(d.getUTCDate()).padStart(2,"0")].join("-");
+}
 function localTimePlus(hours:number){
  const d=new Date(Date.now()+hours*3600000);
  return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
@@ -62,8 +69,8 @@ export default function PublicBookingPage(){
   return()=>{live=false};
  },[info,branchSlug,slug,date,party,duration]);
 
- const minDate=useMemo(()=>localDate(),[]);
- const maxDate=useMemo(()=>localDate(60),[]);
+ const minDate=dateInTimezone(info.timezone||"Asia/Kolkata");
+ const maxDate=dateInTimezone(info.timezone||"Asia/Kolkata",60);
  const minTime=useMemo(()=>date===minDate?localTimePlus(1):"00:00",[date,minDate]);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(!info)return;
