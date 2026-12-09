@@ -9,7 +9,7 @@ type MenuItem = { id: string; name: string; description: string | null; price: n
 type Order = { id: string; order_number: number; status: string; channel: string; customer_name: string | null; total_amount: number; created_at: string; order_items?: { item_name: string; quantity: number }[] };
 type InventoryItem = { id: string; name: string; quantity: number; unit: string; reorder_level: number };
 
-const supabase = createClient();
+const supabase: any = createClient();
 const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(n || 0));
 const labelStatus = (s: string) => s.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 
