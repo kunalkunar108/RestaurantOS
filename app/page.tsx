@@ -125,9 +125,12 @@ export default function Home() {
     e.preventDefault(); setError(""); setBusy(true);
     try {
       const slug = businessName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
-      const { data: tenantId, error: rpcError } = await supabase.rpc("create_workspace", { p_name: businessName, p_slug: slug, p_kind: businessKind, p_branch_name: "Main Branch" });
-      if (rpcError) throw rpcError;
-      const { data: branch, error: bError } = await supabase.from("branches").select("id").eq("tenant_id", tenantId).single();
+      const { data: tenant, error: tenantError } = await supabase.from("tenants").insert({ name: businessName, slug, business_kind: businessKind, created_by: session.user.id }).select("id").single();
+      if (tenantError) throw tenantError;
+      const tenantId = tenant.id;
+      const { error: memberError } = await supabase.from("tenant_memberships").insert({ tenant_id: tenantId, user_id: session.user.id, role: "owner" });
+      if (memberError) throw memberError;
+      const { data: branch, error: bError } = await supabase.from("branches").insert({ tenant_id: tenantId, name: "Main Branch", slug: "main" }).select("id").single();
       if (bError) throw bError;
       await seedWorkspace(tenantId, businessKind, branch.id);
       const next: Workspace = { id: tenantId, name: businessName, slug, business_kind: businessKind, role: "owner" };
