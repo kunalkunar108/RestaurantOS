@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 10;
 
 type NotificationJob = {
   id: string;
@@ -106,32 +106,30 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Could not enqueue due subscription notifications." }, { status: 500 });
   }
 
-  const { data: jobs, error: claimError } = await supabase.rpc("claim_platform_subscription_notifications", { p_limit: 25 });
+  const { data: jobs, error: claimError } = await supabase.rpc("claim_platform_subscription_notifications", { p_limit: 10 });
   if (claimError) return NextResponse.json({ error: "Could not claim subscription notifications." }, { status: 500 });
 
-  const results: Array<{ id: string; status: string }> = [];
-  for (const job of (jobs || []) as NotificationJob[]) {
+  const results = await Promise.all(((jobs || []) as NotificationJob[]).map(async (job) => {
     if (!job.recipient_email) {
       const { error } = await supabase.rpc("finish_platform_subscription_notification", {
         p_job_id: job.id, p_status: "skipped", p_error: "No active workspace owner email was found.",
       });
-      results.push({ id: job.id, status: error ? "finish_error" : "skipped" });
-      continue;
+      return { id: job.id, status: error ? "finish_error" : "skipped" };
     }
     try {
       const providerReference = await sendEmail(job);
       const { error } = await supabase.rpc("finish_platform_subscription_notification", {
         p_job_id: job.id, p_status: "sent", p_provider_reference: providerReference || null,
       });
-      results.push({ id: job.id, status: error ? "sent_finish_error" : "sent" });
+      return { id: job.id, status: error ? "sent_finish_error" : "sent" };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown email delivery error.";
-      await supabase.rpc("finish_platform_subscription_notification", {
+      const { error: finishError } = await supabase.rpc("finish_platform_subscription_notification", {
         p_job_id: job.id, p_status: "failed", p_error: message,
       });
-      results.push({ id: job.id, status: "failed" });
+      return { id: job.id, status: finishError ? "finish_error" : "failed" };
     }
-  }
+  }));
 
   return NextResponse.json({
     enqueued: Number(enqueued || 0),
