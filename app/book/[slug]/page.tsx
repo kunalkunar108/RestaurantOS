@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 const supabase:any=createClient();
@@ -18,9 +18,8 @@ function localTimePlus(hours:number){
 
 export default function PublicBookingPage(){
  const params=useParams<{slug:string}>();
- const search=useSearchParams();
  const slug=decodeURIComponent(params.slug);
- const branchSlug=search.get("branch");
+ const [branchSlug,setBranchSlug]=useState<string|null>(null);
  const [info,setInfo]=useState<PublicInfo|null>(null);
  const [loading,setLoading]=useState(true);
  const [submitting,setSubmitting]=useState(false);
@@ -33,6 +32,8 @@ export default function PublicBookingPage(){
  const [time,setTime]=useState(localTimePlus(2));
  const [duration,setDuration]=useState("90");
  const [notes,setNotes]=useState("");
+
+ useEffect(()=>{setBranchSlug(new URLSearchParams(window.location.search).get("branch"));},[]);
 
  useEffect(()=>{
   let live=true;
