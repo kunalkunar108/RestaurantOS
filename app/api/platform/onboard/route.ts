@@ -46,6 +46,9 @@ export async function POST(request: NextRequest) {
     if (!["restaurant", "cafe"].includes(businessKind)) return NextResponse.json({ error: "Business type must be restaurant or cafe." }, { status: 400 });
 
     const adminClient = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: duplicateTenant, error: duplicateCheckError } = await adminClient.from("tenants").select("id").eq("slug", slug).maybeSingle();
+    if (duplicateCheckError) return NextResponse.json({ error: duplicateCheckError.message }, { status: 400 });
+    if (duplicateTenant) return NextResponse.json({ error: "That workspace slug is already in use. Choose another slug." }, { status: 409 });
     let ownerUserId = existingOwnerId;
     let invitationSent = false;
     if (ownerUserId) {
