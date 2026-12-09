@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { BarChart3, Bell, ChefHat, ChevronDown, CircleDollarSign, Coffee, Grid2X2, LayoutDashboard, LogOut, Moon, Package, Plus, Search, Settings, ShoppingBag, Sun, Trash2, Utensils, Users, X } from "lucide-react";
 
@@ -93,7 +93,7 @@ export default function Home() {
     return () => { mounted = false; listener.subscription.unsubscribe(); };
   }, [loadMemberships]);
 
-  const submitAuth = async (e: React.FormEvent) => {
+  const submitAuth = async (e: FormEvent) => {
     e.preventDefault(); setAuthError(""); setBusy(true);
     try {
       if (authMode === "signup") {
@@ -121,7 +121,7 @@ export default function Home() {
     if (itemError) throw itemError;
   };
 
-  const createWorkspace = async (e: React.FormEvent) => {
+  const createWorkspace = async (e: FormEvent) => {
     e.preventDefault(); setError(""); setBusy(true);
     try {
       const slug = businessName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
@@ -172,7 +172,7 @@ export default function Home() {
     if (updateError) setError(updateError.message); else await loadWorkspaceData(workspace, branchId);
   };
 
-  const addMenuItem = async (e: React.FormEvent) => {
+  const addMenuItem = async (e: FormEvent) => {
     e.preventDefault(); if (!workspace || !branchId) return;
     setBusy(true); setError("");
     try {
@@ -194,7 +194,7 @@ export default function Home() {
     if (deleteError) setError(deleteError.message); else await loadWorkspaceData(workspace, branchId);
   };
 
-  const addStock = async (e: React.FormEvent) => {
+  const addStock = async (e: FormEvent) => {
     e.preventDefault(); if (!workspace || !branchId) return;
     const { error: stockError } = await supabase.from("inventory_items").insert({ tenant_id: workspace.id, branch_id: branchId, name: newStockName, quantity: Number(newStockQty), unit: newStockUnit, reorder_level: 2 });
     if (stockError) setError(stockError.message); else { setNewStockName(""); await loadWorkspaceData(workspace, branchId); }
