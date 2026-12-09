@@ -181,6 +181,8 @@ export default function PlatformPage() {
     </section>
   </div></main></div>;
 
+  if (adminRole !== "owner") return <div className="app"><main className="main"><div className="content" style={{maxWidth:760}}><div className="eyebrow">CURAKART · INTERNAL</div><h1>Platform support access</h1><p>This account has read-only support access. Subscription, pricing, payment and workspace suspension changes require a platform owner.</p><a className="btn" href="/">Return to RestaurantOS</a></div></main></div>;
+
   const currentPlan = plans.find(p => p.id === selectedSubscription?.plan_id);
   const selectedTenantRecord = tenants.find(t => t.id === selectedTenant);
   const tenantPayments = payments.filter(p => p.tenant_id === selectedTenant);
