@@ -259,6 +259,25 @@ export default function PlatformPage() {
         <div className="stat"><div className="stathead">PENDING ACTIVATION</div><div className="statvalue">{subscriptions.filter(s => s.status === "pending_activation").length}</div><div className="trend">Awaiting plan assignment</div></div>
         <div className="stat"><div className="stathead">PAYMENT RECORDS</div><div className="statvalue">{payments.length}</div><div className="trend">Manual collections recorded</div></div>
       </div>
+      <div className="stats">
+        <div className="stat"><div className="stathead">RECORDED COLLECTIONS · ALL TIME</div><div className="statvalue">{money(Number(platformMetrics?.recorded_collections || 0))}</div><div className="trend">{Number(platformMetrics?.payment_record_count || 0)} payment records</div></div>
+        <div className="stat"><div className="stathead">MONTHLY PLAN VALUE ESTIMATE</div><div className="statvalue">{money(Number(platformMetrics?.monthly_plan_value_estimate || 0))}</div><div className="trend">Active paid-plan price equivalent; not cash revenue</div></div>
+        <div className="stat"><div className="stathead">WORKSPACES ENABLED</div><div className="statvalue">{Number(platformMetrics?.workspace_active || 0)}</div><div className="trend">{Number(platformMetrics?.workspace_suspended || 0)} suspended</div></div>
+        <div className="stat"><div className="stathead">PAST-DUE SUBSCRIPTIONS</div><div className="statvalue">{Number(platformMetrics?.subscription_past_due || 0)}</div><div className="trend">{Number(platformMetrics?.subscription_trial || 0)} trials · {Number(platformMetrics?.subscription_pending || 0)} pending</div></div>
+      </div>
+      <section className="panel section-panel">
+        <div className="panel-heading"><div><h2>Platform administrators</h2><p>Grant internal console access using an existing Supabase Auth user UUID. Support is read-only; owners can manage platform operations.</p></div></div>
+        <form onSubmit={savePlatformAdmin} style={{display:"grid",gridTemplateColumns:"minmax(240px,1fr) 180px auto",gap:12,marginTop:14}}>
+          <label>Auth user UUID<input required value={newAdminId} onChange={e=>setNewAdminId(e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label>
+          <label>Role<select value={newAdminRole} onChange={e=>setNewAdminRole(e.target.value)}><option value="support">Support · read only</option><option value="owner">Owner · full control</option></select></label>
+          <div style={{display:"flex",alignItems:"end"}}><button className="btn primary" disabled={saving}>Add administrator</button></div>
+        </form>
+        <div className="table-scroll" style={{marginTop:14}}><table><thead><tr><th>AUTH USER ID</th><th>ROLE</th><th>ADDED</th><th>ACTIONS</th></tr></thead><tbody>
+          {platformAdmins.map(a=><tr key={a.user_id}><td><code>{a.user_id}</code>{a.user_id===session.user.id?" · You":""}</td><td><select value={a.role} disabled={saving || a.user_id===session.user.id} onChange={e=>void updatePlatformAdminRole(a.user_id,e.target.value)}><option value="owner">Owner</option><option value="support">Support</option></select></td><td>{new Date(a.created_at).toLocaleDateString()}</td><td><button className="btn small" disabled={saving || a.user_id===session.user.id} onClick={()=>void removePlatformAdmin(a.user_id)}>Remove</button></td></tr>)}
+          {!platformAdmins.length&&<tr><td colSpan={4} className="empty">No platform administrators found.</td></tr>}
+        </tbody></table></div>
+        <p className="muted">The database prevents removing or demoting the last owner. The Auth user itself is never deleted here.</p>
+      </section>
       <section className="panel section-panel">
         <div className="panel-heading"><div><h2>Onboard a restaurant</h2><p>Create an isolated workspace, invite its owner, create the first branch and leave subscription pending activation.</p></div></div>
         <form onSubmit={submitOnboarding} style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,marginTop:16 }}>
