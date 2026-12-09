@@ -72,7 +72,7 @@ create table public.menu_items (
  updated_at timestamptz not null default now(),
  unique(id,tenant_id),
  foreign key(branch_id,tenant_id) references public.branches(id,tenant_id) on delete cascade,
- foreign key(category_id,tenant_id) references public.menu_categories(id,tenant_id) on delete set null
+ foreign key(category_id,tenant_id) references public.menu_categories(id,tenant_id) on delete restrict
 );
 create table public.dining_tables (
  id uuid primary key default gen_random_uuid(),
@@ -122,7 +122,7 @@ create table public.order_items (
  notes text,
  created_at timestamptz not null default now(),
  foreign key(order_id,tenant_id) references public.orders(id,tenant_id) on delete cascade,
- foreign key(menu_item_id,tenant_id) references public.menu_items(id,tenant_id) on delete set null
+ foreign key(menu_item_id,tenant_id) references public.menu_items(id,tenant_id) on delete restrict
 );
 create table public.payments (
  id uuid primary key default gen_random_uuid(),
