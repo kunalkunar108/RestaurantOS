@@ -13,6 +13,7 @@ export default function SubscriptionPage() {
   const [rows,setRows]=useState<any[]>([]);
   const [selected,setSelected]=useState("");
   const [payments,setPayments]=useState<any[]>([]);
+  const [usage,setUsage]=useState<any>(null);
   const [error,setError]=useState("");
   useEffect(()=>{
     let mounted=true;
@@ -35,12 +36,13 @@ export default function SubscriptionPage() {
     if(!selected)return;
     let mounted=true;
     (async()=>{
-      const [subRes,payRes]=await Promise.all([
+      const [subRes,payRes,usageRes]=await Promise.all([
         supabase.from("tenant_subscriptions").select("id,tenant_id,plan_id,status,billing_cycle,starts_at,ends_at,trial_ends_at,notes,subscription_plans(name,description,monthly_price,yearly_price,currency_code,limits,features)").eq("tenant_id",selected).order("created_at",{ascending:false}).limit(5),
-        supabase.from("subscription_payments").select("id,amount,currency_code,payment_method,reference,paid_at,period_start,period_end").eq("tenant_id",selected).order("paid_at",{ascending:false}).limit(50)
+        supabase.from("subscription_payments").select("id,amount,currency_code,payment_method,reference,paid_at,period_start,period_end").eq("tenant_id",selected).order("paid_at",{ascending:false}).limit(50),
+        supabase.rpc("get_tenant_usage_snapshot",{p_tenant_id:selected})
       ]);
-      if(subRes.error)throw subRes.error;if(payRes.error)throw payRes.error;
-      if(mounted){setRows(old=>old.map(t=>t.id===selected?{...t,subscriptions:subRes.data||[]}:t));setPayments(payRes.data||[]);}
+      if(subRes.error)throw subRes.error;if(payRes.error)throw payRes.error;if(usageRes.error)throw usageRes.error;
+      if(mounted){setRows(old=>old.map(t=>t.id===selected?{...t,subscriptions:subRes.data||[]}:t));setPayments(payRes.data||[]);setUsage(usageRes.data||null);}
     })().catch((e:any)=>{if(mounted)setError(e.message||"Could not load subscription details.");});
     return()=>{mounted=false;};
   },[selected]);
@@ -63,6 +65,10 @@ export default function SubscriptionPage() {
           <h3 style={{fontSize:12,marginTop:18}}>Included features</h3><div className="settings-list">{Object.entries(plan?.features||{}).map(([k,v])=><div key={k}><small>{label(k)}</small><b>{String(v)}</b></div>)}{!Object.keys(plan?.features||{}).length&&<div><b>Feature entitlements will appear here after plan configuration.</b></div>}</div>
           <h3 style={{fontSize:12,marginTop:18}}>Usage limits</h3><div className="settings-list">{Object.entries(plan?.limits||{}).map(([k,v])=><div key={k}><small>{label(k)}</small><b>{String(v)}</b></div>)}{!Object.keys(plan?.limits||{}).length&&<div><b>No usage caps configured for this workspace plan.</b></div>}</div>
         </div></>:<div className="empty">No subscription record has been assigned to this workspace yet. Contact CURAKART.</div>}
+      </section>
+      <section className="panel section-panel"><div className="panel-heading"><div><h2>Current usage</h2><p>Usage counters are compared with your plan limits. Counts refresh when this page loads.</p></div></div>
+        <div className="settings-list">{["branches","staff","menu_items","monthly_orders"].map(key=>{const used=Number(usage?.usage?.[key]||0);const limit=usage?.limits?.[key];return <div key={key}><small>{label(key)}</small><b>{used.toLocaleString("en-IN")} / {limit===undefined||limit===null?"No cap":Number(limit).toLocaleString("en-IN")}</b></div>;})}</div>
+        <h3 style={{fontSize:12,marginTop:18}}>Feature access</h3><div className="settings-list">{Object.entries(usage?.feature_access||{}).map(([key,value])=><div key={key}><small>{label(key)}</small><b>{value?"Included":"Not included"}</b></div>)}</div>
       </section>
       <section className="panel section-panel"><div className="panel-heading"><div><h2>Payment history</h2><p>Payments recorded by CURAKART for this workspace.</p></div></div><div className="table-scroll"><table><thead><tr><th>DATE</th><th>AMOUNT</th><th>METHOD</th><th>REFERENCE</th><th>PERIOD</th></tr></thead><tbody>
         {payments.map(p=><tr key={p.id}><td>{new Date(p.paid_at).toLocaleDateString()}</td><td><b>{money(p.amount,p.currency_code)}</b></td><td>{label(p.payment_method)}</td><td>{p.reference||"—"}</td><td>{p.period_start||"—"} – {p.period_end||"—"}</td></tr>)}
