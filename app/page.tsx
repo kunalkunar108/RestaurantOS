@@ -6,10 +6,10 @@ import { BarChart3, Bell, CalendarDays, ChefHat, ChevronDown, CircleDollarSign, 
 
 type Workspace = { id: string; name: string; slug: string; business_kind: "restaurant" | "cafe"; role: string };
 type MenuItem = { id: string; name: string; description: string | null; price: number; is_available: boolean; category_id: string | null; menu_categories?: { name: string } | null };
-type Order = { id: string; order_number: number; status: string; channel: string; customer_name: string | null; total_amount: number; created_at: string; table_id?: string | null; order_items?: { item_name: string; quantity: number }[] };
+type Order = { id: string; customer_id?: string | null; order_number: number; status: string; channel: string; customer_name: string | null; total_amount: number; created_at: string; table_id?: string | null; order_items?: { item_name: string; quantity: number }[] };
 type InventoryItem = { id: string; name: string; quantity: number; unit: string; reorder_level: number };
 type DiningTable = { id: string; label: string; capacity: number; area: string | null; is_active: boolean };
-type Reservation = { id: string; table_id: string | null; customer_name: string; customer_phone: string; party_size: number; reservation_at: string; duration_minutes: number; status: string; notes: string | null };
+type Reservation = { id: string; customer_id?: string | null; table_id: string | null; customer_name: string; customer_phone: string; party_size: number; reservation_at: string; duration_minutes: number; status: string; notes: string | null };
 type Customer = { id: string; full_name: string; phone: string; email: string | null; notes: string | null; created_at: string; order_count: number; total_spent: number; last_order_at: string | null; reservation_count: number; last_reservation_at: string | null };
 
 const supabase: any = createClient();
@@ -42,6 +42,9 @@ export default function Home() {
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
   const [customerSearch, setCustomerSearch] = useState("");
+  const [customerSegment, setCustomerSegment] = useState<"all" | "repeat" | "new">("all");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
+  const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
   const [reservationName, setReservationName] = useState("");
   const [reservationPhone, setReservationPhone] = useState("");
   const [reservationParty, setReservationParty] = useState("2");
@@ -85,10 +88,10 @@ export default function Home() {
       setBranchId(branch.id); setBranchName(branch.name);
       const [menuRes, orderRes, stockRes, tablesRes, reservationsRes, customersRes] = await Promise.all([
         supabase.from("menu_items").select("id,name,description,price,is_available,category_id,menu_categories(name)").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("name"),
-        supabase.from("orders").select("id,order_number,status,channel,customer_name,total_amount,created_at,table_id,order_items(item_name,quantity)").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("created_at", { ascending: false }).limit(100),
+        supabase.from("orders").select("id,customer_id,order_number,status,channel,customer_name,total_amount,created_at,table_id,order_items(item_name,quantity)").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("created_at", { ascending: false }).limit(100),
         supabase.from("inventory_items").select("id,name,quantity,unit,reorder_level").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("name"),
         supabase.from("dining_tables").select("id,label,capacity,area,is_active").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("label"),
-        supabase.from("reservations").select("id,table_id,customer_name,customer_phone,party_size,reservation_at,duration_minutes,status,notes").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("reservation_at"),
+        supabase.from("reservations").select("id,customer_id,table_id,customer_name,customer_phone,party_size,reservation_at,duration_minutes,status,notes").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("reservation_at"),
         supabase.from("customer_activity").select("id,full_name,phone,email,notes,created_at,order_count,total_spent,last_order_at,reservation_count,last_reservation_at").eq("tenant_id", tenant.id).order("full_name")
       ]);
       if (menuRes.error) throw menuRes.error;
@@ -307,18 +310,22 @@ export default function Home() {
     e.preventDefault(); if (!workspace) return;
     const name = customerName.trim();
     const phone = customerPhone.trim();
-    const normalized = phone.replace(/\D/g, "");
+    const normalized = phone.replace(/\\D/g, "");
     if (!name || normalized.length < 7) { setError("Enter a customer name and a valid phone number."); return; }
     setBusy(true); setError("");
     try {
-      const { error: insertError } = await supabase.from("customers").insert({
+      const payload = {
         tenant_id: workspace.id, full_name: name, phone, phone_normalized: normalized,
         email: customerEmail.trim() || null, notes: customerNotes.trim() || null
-      });
-      if (insertError) throw insertError;
-      setCustomerName(""); setCustomerPhone(""); setCustomerEmail(""); setCustomerNotes("");
-      await loadWorkspaceData(workspace, branchId); setMessage("Customer profile created.");
-    } catch (e: any) { setError(e.message || "Could not create customer profile."); }
+      };
+      const result = editingCustomerId
+        ? await supabase.from("customers").update({ full_name: name, phone, phone_normalized: normalized, email: payload.email, notes: payload.notes }).eq("id", editingCustomerId).eq("tenant_id", workspace.id)
+        : await supabase.from("customers").upsert(payload, { onConflict: "tenant_id,phone_normalized" });
+      if (result.error) throw result.error;
+      setCustomerName(""); setCustomerPhone(""); setCustomerEmail(""); setCustomerNotes(""); setEditingCustomerId(null);
+      await loadWorkspaceData(workspace, branchId);
+      setMessage(editingCustomerId ? "Customer profile updated." : "Customer profile saved. Existing phone numbers are matched to the same profile.");
+    } catch (e: any) { setError(e.message || "Could not save customer profile."); }
     finally { setBusy(false); }
   };
 
@@ -329,7 +336,14 @@ export default function Home() {
   };
 
   const filteredOrders = useMemo(() => orders.filter(o => (String(o.order_number).includes(search) || (o.customer_name || "").toLowerCase().includes(search.toLowerCase()))), [orders, search]);
-  const filteredCustomers = useMemo(() => customers.filter(c => [c.full_name, c.phone, c.email || ""].some(v => v.toLowerCase().includes(customerSearch.toLowerCase()))), [customers, customerSearch]);
+  const filteredCustomers = useMemo(() => customers.filter(c => {
+    const matchesSearch = [c.full_name, c.phone, c.email || ""].some(v => v.toLowerCase().includes(customerSearch.toLowerCase()));
+    const matchesSegment = customerSegment === "all" || (customerSegment === "repeat" ? Number(c.order_count) > 1 : Number(c.order_count) <= 1);
+    return matchesSearch && matchesSegment;
+  }), [customers, customerSearch, customerSegment]);
+  const selectedCustomer = customers.find(c => c.id === selectedCustomerId) || null;
+  const selectedCustomerOrders = selectedCustomer ? orders.filter(o => o.customer_id === selectedCustomer.id).sort((a,b) => b.created_at.localeCompare(a.created_at)) : [];
+  const selectedCustomerReservations = selectedCustomer ? reservations.filter(r => r.customer_id === selectedCustomer.id).sort((a,b) => b.reservation_at.localeCompare(a.reservation_at)) : [];
   const todayOrders = orders.filter(o => new Date(o.created_at).toDateString() === new Date().toDateString());
   const revenue = todayOrders.filter(o => !["cancelled"].includes(o.status)).reduce((sum, o) => sum + Number(o.total_amount), 0);
   const preparing = orders.filter(o => ["pending","preparing"].includes(o.status)).length;
@@ -372,15 +386,30 @@ export default function Home() {
               <label>Phone number<input required type="tel" value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} placeholder="+91 98765 43210"/></label>
               <label>Email (optional)<input type="email" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} placeholder="name@example.com"/></label>
               <label>Notes (optional)<input value={customerNotes} onChange={e => setCustomerNotes(e.target.value)} placeholder="Preferences, allergies…"/></label>
-              <button className="btn primary" disabled={busy}><Plus size={14}/> Add customer</button>
+              <button className="btn primary" disabled={busy}><Plus size={14}/>{editingCustomerId ? "Save changes" : "Add / update customer"}</button>
+              {editingCustomerId && <button type="button" className="btn" onClick={() => { setEditingCustomerId(null); setCustomerName(""); setCustomerPhone(""); setCustomerEmail(""); setCustomerNotes(""); }}>Cancel edit</button>}
             </form>
           </section>
           <section className="panel section-panel customer-list">
-            <div className="panel-heading wrap"><div><h2>Customer directory</h2><p>Orders and bookings automatically attach using the guest phone number.</p></div><div className="searchbox"><Search size={14}/><input value={customerSearch} onChange={e => setCustomerSearch(e.target.value)} placeholder="Search name or phone"/></div></div>
-            <div className="table-scroll"><table><thead><tr><th>CUSTOMER</th><th>PHONE</th><th>EMAIL</th><th>ORDERS</th><th>TOTAL SPENT</th><th>RESERVATIONS</th><th>LAST ACTIVITY</th></tr></thead><tbody>
-              {filteredCustomers.map(c => <tr key={c.id}><td><b>{c.full_name}</b>{c.notes && <small className="customer-note">{c.notes}</small>}</td><td>{c.phone}</td><td>{c.email || "—"}</td><td>{c.order_count}</td><td><b>{money(Number(c.total_spent || 0))}</b></td><td>{c.reservation_count}</td><td>{[c.last_order_at,c.last_reservation_at].filter(Boolean).sort().reverse()[0] ? new Date([c.last_order_at,c.last_reservation_at].filter(Boolean).sort().reverse()[0] as string).toLocaleDateString() : "—"}</td></tr>)}
-            </tbody></table>{filteredCustomers.length === 0 && <div className="empty">{customers.length ? "No customers match your search." : "No customer profiles yet. Add a customer or capture a phone number on an order or reservation."}</div>}</div>
+            <div className="panel-heading wrap"><div><h2>Customer directory</h2><p>Orders and bookings automatically attach using the guest phone number.</p></div><div className="customer-filters"><select value={customerSegment} onChange={e => setCustomerSegment(e.target.value as "all" | "repeat" | "new")}><option value="all">All customers</option><option value="repeat">Repeat customers</option><option value="new">New customers</option></select><div className="searchbox"><Search size={14}/><input value={customerSearch} onChange={e => setCustomerSearch(e.target.value)} placeholder="Search name, phone or email"/></div></div></div>
+            <div className="table-scroll"><table><thead><tr><th>CUSTOMER</th><th>PHONE</th><th>EMAIL</th><th>ORDERS</th><th>TOTAL SPENT</th><th>RESERVATIONS</th><th>LAST ACTIVITY</th><th>PROFILE</th></tr></thead><tbody>
+              {filteredCustomers.map(c => <tr key={c.id}><td><button className="customer-name-btn" onClick={() => setSelectedCustomerId(c.id)}>{c.full_name}</button>{c.notes && <small className="customer-note">{c.notes}</small>}</td><td>{c.phone}</td><td>{c.email || "—"}</td><td>{c.order_count}</td><td><b>{money(Number(c.total_spent || 0))}</b></td><td>{c.reservation_count}</td><td>{[c.last_order_at,c.last_reservation_at].filter(Boolean).sort().reverse()[0] ? new Date([c.last_order_at,c.last_reservation_at].filter(Boolean).sort().reverse()[0] as string).toLocaleDateString() : "—"}</td><td><button className="btn small" onClick={() => setSelectedCustomerId(c.id)}>View profile</button></td></tr>)}
+            </tbody></table>{filteredCustomers.length === 0 && <div className="empty">{customers.length ? "No customers match your filters." : "No customer profiles yet. Add a customer or capture a phone number on an order or reservation."}</div>}</div>
           </section>
+          {selectedCustomer && <section className="panel section-panel customer-profile">
+            <div className="panel-heading wrap"><div><div className="eyebrow">CUSTOMER PROFILE</div><h2>{selectedCustomer.full_name}</h2><p>{selectedCustomer.phone} · {selectedCustomer.email || "No email saved"}</p></div><div className="customer-profile-actions"><button className="btn" onClick={() => { setEditingCustomerId(selectedCustomer.id); setCustomerName(selectedCustomer.full_name); setCustomerPhone(selectedCustomer.phone); setCustomerEmail(selectedCustomer.email || ""); setCustomerNotes(selectedCustomer.notes || ""); }}>Edit profile</button><button className="iconbtn" onClick={() => setSelectedCustomerId(null)} aria-label="Close customer profile"><X size={16}/></button></div></div>
+            <div className="stats compact customer-detail-stats">
+              <div className="stat"><div className="stathead">Orders</div><div className="statvalue">{selectedCustomer.order_count}</div></div>
+              <div className="stat"><div className="stathead">Total spent</div><div className="statvalue">{money(Number(selectedCustomer.total_spent || 0))}</div></div>
+              <div className="stat"><div className="stathead">Reservations</div><div className="statvalue">{selectedCustomer.reservation_count}</div></div>
+              <div className="stat"><div className="stathead">Customer since</div><div className="statvalue customer-since">{new Date(selectedCustomer.created_at).toLocaleDateString()}</div></div>
+            </div>
+            {selectedCustomer.notes && <p className="customer-profile-notes"><b>Notes:</b> {selectedCustomer.notes}</p>}
+            <div className="customer-history-grid">
+              <div><h3>Order history</h3>{selectedCustomerOrders.map(o => <div className="customer-history-row" key={o.id}><div><b>Order #{o.order_number}</b><small>{new Date(o.created_at).toLocaleString()} · {labelStatus(o.status)}</small></div><b>{money(o.total_amount)}</b></div>)}{selectedCustomerOrders.length === 0 && <div className="empty">No linked orders in the latest 100 loaded orders.</div>}</div>
+              <div><h3>Reservation history</h3>{selectedCustomerReservations.map(r => <div className="customer-history-row" key={r.id}><div><b>{new Date(r.reservation_at).toLocaleString()}</b><small>{r.party_size} guests · {labelStatus(r.status)}</small></div><span>{r.duration_minutes} min</span></div>)}{selectedCustomerReservations.length === 0 && <div className="empty">No reservations found.</div>}</div>
+            </div>
+          </section>}
         </>}
         {active === "Reports" && <section className="panel section-panel"><h2>Reports</h2><div className="stats compact"><div className="stat"><div className="stathead">Revenue · loaded orders</div><div className="statvalue">{money(orders.reduce((s,o) => s + Number(o.total_amount),0))}</div></div><div className="stat"><div className="stathead">Orders loaded</div><div className="statvalue">{orders.length}</div></div><div className="stat"><div className="stathead">Average order</div><div className="statvalue">{money(orders.length ? orders.reduce((s,o) => s + Number(o.total_amount),0) / orders.length : 0)}</div></div><div className="stat"><div className="stathead">Menu items</div><div className="statvalue">{menu.length}</div></div></div></section>}
         {active === "Settings" && <section className="panel section-panel"><h2>Workspace settings</h2><div className="settings-list"><div><small>BUSINESS</small><b>{workspace.name}</b></div><div><small>TYPE</small><b>{workspace.business_kind}</b></div><div><small>BRANCH</small><b>{branchName}</b></div><div><small>YOUR ROLE</small><b>{workspace.role}</b></div><div><small>DATABASE</small><b className="green">Connected · Supabase</b></div><div><small>AUTHENTICATION</small><b className="green">Signed in</b></div></div></section>}
