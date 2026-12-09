@@ -1,69 +1,232 @@
 "use client";
-import { useMemo, useState } from "react";
-import { LayoutDashboard, ShoppingBag, ChefHat, Utensils, Grid2X2, Package, Users, BarChart3, Settings, Bell, Search, Plus, ArrowUpRight, CircleDollarSign, TrendingUp, Moon, Sun, ChevronDown, Coffee, Store, CalendarDays, Download, Sparkles, MoreHorizontal, Check, Clock3, X } from "lucide-react";
 
-type Tenant = "restaurant" | "cafe";
-type Order = {id:string,table:string,channel:string,items:string,total:number,status:"Preparing"|"Ready"|"Served",time:string};
-const demoData:Record<Tenant,{name:string,kind:string,location:string,orders:Order[],menu:{name:string,category:string,price:number,desc:string,img:string}[],revenue:string,count:string,aov:string,tables:string,accent:string}> = {
- restaurant:{name:"Spice Route Kitchen",kind:"Restaurant",location:"Dumka, Jharkhand",revenue:"₹24,580",count:"86",aov:"₹286",tables:"12 / 18",accent:"SK",orders:[
- {id:"#1048",table:"Table 04",channel:"Dine-in",items:"Paneer Tikka, Butter Naan",total:540,status:"Preparing",time:"2 min ago"},
- {id:"#1047",table:"Table 12",channel:"Dine-in",items:"Butter Chicken, Jeera Rice",total:860,status:"Ready",time:"5 min ago"},
- {id:"#1046",table:"Takeaway",channel:"Takeaway",items:"Masala Dosa, Chai",total:290,status:"Preparing",time:"8 min ago"},
- {id:"#1045",table:"Table 02",channel:"Dine-in",items:"Family combo · 4 items",total:1240,status:"Served",time:"12 min ago"}],
- menu:[
- {name:"Paneer Tikka",category:"Starters",price:260,desc:"Chargrilled cottage cheese · Popular",img:"https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?w=700"},
- {name:"Butter Chicken",category:"Main course",price:340,desc:"Creamy tomato gravy · Bestseller",img:"https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=700"},
- {name:"Masala Dosa",category:"South Indian",price:180,desc:"Crispy dosa with potato masala",img:"https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=700"},
- {name:"Veg Biryani",category:"Rice & Biryani",price:240,desc:"Fragrant basmati · Chef special",img:"https://images.unsplash.com/photo-1563379091339-03246963d96c?w=700"},
- {name:"Dal Makhani",category:"Main course",price:220,desc:"Slow-cooked black lentils",img:"https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700"},
- {name:"Gulab Jamun",category:"Desserts",price:110,desc:"Warm syrup-soaked dumplings",img:"https://images.unsplash.com/photo-1666190094762-7e7f2b5f9f6d?w=700"}]},
- cafe:{name:"The Daily Grind Café",kind:"Café",location:"Dumka, Jharkhand",revenue:"₹12,840",count:"64",aov:"₹201",tables:"8 / 12",accent:"DG",orders:[
- {id:"#2088",table:"Table 03",channel:"Dine-in",items:"Iced Latte, Chicken Sandwich",total:420,status:"Preparing",time:"1 min ago"},
- {id:"#2087",table:"Pickup 02",channel:"Pickup",items:"Cappuccino, Brownie",total:310,status:"Ready",time:"4 min ago"},
- {id:"#2086",table:"Table 08",channel:"Dine-in",items:"Cold Coffee, Garlic Bread",total:350,status:"Preparing",time:"7 min ago"},
- {id:"#2085",table:"Delivery",channel:"Delivery",items:"2 Flat Whites, Croissant",total:510,status:"Served",time:"11 min ago"}],
- menu:[
- {name:"Iced Latte",category:"Coffee",price:190,desc:"Double espresso · Chilled milk",img:"https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=700"},
- {name:"Cappuccino",category:"Coffee",price:160,desc:"Espresso · Silky milk foam",img:"https://images.unsplash.com/photo-1534778101976-62847782c213?w=700"},
- {name:"Blueberry Cheesecake",category:"Desserts",price:240,desc:"Creamy baked cheesecake",img:"https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=700"},
- {name:"Chicken Sandwich",category:"Quick bites",price:230,desc:"Grilled · House dressing",img:"https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=700"},
- {name:"Classic Brownie",category:"Desserts",price:140,desc:"Dark chocolate · Warm serve",img:"https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=700"},
- {name:"Butter Croissant",category:"Bakery",price:120,desc:"Flaky · Freshly baked",img:"https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=700"}]}
-};
-const navGroups=[{title:"WORKSPACE",items:[["Dashboard",LayoutDashboard],["Orders",ShoppingBag],["Kitchen display",ChefHat],["Tables",Grid2X2]]},{title:"MANAGE",items:[["Menu",Utensils],["Inventory",Package],["Customers",Users],["Reports",BarChart3]]}];
-export default function Home(){
- const [tenant,setTenant]=useState<Tenant>("restaurant"),[theme,setTheme]=useState<"light"|"dark">("light"),[active,setActive]=useState("Dashboard"),[orders,setOrders]=useState<Record<Tenant,Order[]>>({restaurant:demoData.restaurant.orders,cafe:demoData.cafe.orders}),[filter,setFilter]=useState("All"),[search,setSearch]=useState(""),[toast,setToast]=useState(""),[showTenant,setShowTenant]=useState(false);
- const d=demoData[tenant], currentOrders=orders[tenant];
- const filtered=useMemo(()=>currentOrders.filter(o=>(filter==="All"||o.status===filter)&&(o.id+o.table+o.items).toLowerCase().includes(search.toLowerCase())),[currentOrders,filter,search]);
- const notify=(s:string)=>{setToast(s);setTimeout(()=>setToast(""),2600)};
- const changeStatus=(id:string)=>setOrders(old=>({...old,[tenant]:old[tenant].map(o=>o.id===id?{...o,status:o.status==="Preparing"?"Ready":o.status==="Ready"?"Served":"Served"}:o)}));
- const addOrder=()=>{const n=tenant==="restaurant"?1049+currentOrders.length-4:2089+currentOrders.length-4;setOrders(old=>({...old,[tenant]:[{id:"#"+n,table:"Table 06",channel:"Dine-in",items:tenant==="restaurant"?"Veg Biryani, Lassi":"Iced Latte, Brownie",total:tenant==="restaurant"?360:330,status:"Preparing",time:"Just now"},...old[tenant]]}));notify("Sample order added to the live queue.");};
- const switchTenant=(t:Tenant)=>{setTenant(t);setActive("Dashboard");setShowTenant(false);setFilter("All");setSearch("");};
- const title=active==="Dashboard"?"Good afternoon, Kunal":active;
- return <div className={"app "+theme}>
-  <aside className="sidebar"><div className="brand"><div className="brandmark">R</div><span>Restaurant<span className="brandgreen">OS</span><small>BY CURAKART</small></span></div>
-   <button className="tenant-switch" onClick={()=>setShowTenant(!showTenant)}><span className="tenant-logo">{d.accent}</span><span className="tenant-text"><b>{d.name}</b><small>{d.kind} workspace</small></span><ChevronDown size={15}/></button>
-   {showTenant&&<div className="tenant-menu"><button onClick={()=>switchTenant("restaurant")}><Store size={15}/> Spice Route Kitchen {tenant==="restaurant"&&<Check size={14}/>}</button><button onClick={()=>switchTenant("cafe")}><Coffee size={15}/> The Daily Grind Café {tenant==="cafe"&&<Check size={14}/>}</button></div>}
-   {navGroups.map(g=><div key={g.title}><div className="navlabel">{g.title}</div>{g.items.map(([label,Icon]:any)=><button key={label} className={"navitem "+(active===label?"active":"")} onClick={()=>setActive(label)}><Icon size={17}/>{label}</button>)}</div>)}
-   <div className="navlabel">SYSTEM</div><button className={"navitem "+(active==="Settings"?"active":"")} onClick={()=>setActive("Settings")}><Settings size={17}/>Settings</button>
-   <div className="sidebarfoot"><div className="planline"><span className="live-dot"/>Demo environment</div><div className="muted">Sample data · Not connected to live payments</div><div className="footbrand">CURAKART · Technology That Moves Businesses Forward</div></div>
-  </aside>
-  <main className="main"><header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="topright"><span className="date"><CalendarDays size={14}/> Wednesday, 9 December 2026</span><button className="iconbtn" onClick={()=>notify("You're all caught up.")} aria-label="Notifications"><Bell size={17}/><i/></button><button className="iconbtn themebtn" onClick={()=>setTheme(theme==="light"?"dark":"light")} aria-label="Toggle theme">{theme==="light"?<Moon size={17}/>:<Sun size={17}/>}</button><div className="avatar">KK</div><div className="userlabel"><b>Kunal Kumar</b><small>Platform owner</small></div></div></header>
-   <div className="content"><div className="pagehead"><div><div className="eyebrow">{d.name.toUpperCase()} · {d.location.toUpperCase()}</div><h1>{title}</h1><p>{active==="Dashboard"?"Here’s the latest overview of your business.":"Manage your "+d.kind.toLowerCase()+" operations from one place."}</p></div><div className="headactions"><button className="btn" onClick={()=>setActive("Menu")}>View menu</button><button className="btn primary" onClick={addOrder}><Plus size={15}/> New order</button></div></div>
-   {toast&&<div className="toast"><Check size={15}/>{toast}<button onClick={()=>setToast("")}><X size={14}/></button></div>}
-   {active==="Dashboard"&&<><div className="stats">{[{label:"Today's revenue",value:d.revenue,trend:"+12.8% vs yesterday",Icon:CircleDollarSign},{label:"Orders today",value:d.count,trend:"+8.2% vs yesterday",Icon:ShoppingBag},{label:"Average order value",value:d.aov,trend:"+4.6% vs yesterday",Icon:TrendingUp},{label:"Active tables",value:d.tables,trend:"Live floor occupancy",Icon:Grid2X2}].map(s=><div className="stat" key={s.label}><div className="stathead"><span>{s.label}</span><s.Icon size={17}/></div><div className="statvalue">{s.value}</div><div className="trend"><span>↗</span> {s.trend}</div></div>)}</div>
-   <div className="dashboard-grid"><section className="panel"><div className="panel-heading"><div><h2>Revenue overview</h2><p>Daily sales performance · This week</p></div><button className="btn small" onClick={()=>setActive("Reports")}>View report <ArrowUpRight size={13}/></button></div><div className="chart">{[42,58,48,76,61,88,69].map((v,i)=><div className="barwrap" key={i}><div className={"bar "+(i===5?"highlight":"")} style={{height:v+"%"}}/></div>)}</div><div className="chartlabels">{["Thu","Fri","Sat","Sun","Mon","Tue","Wed"].map(x=><span key={x}>{x}</span>)}</div></section>
-   <section className="panel"><div className="panel-heading"><div><h2>Order activity</h2><p>Kitchen queue at a glance</p></div><span className="live-pill"><span className="live-dot"/>Live demo</span></div>{[["Preparing",currentOrders.filter(o=>o.status==="Preparing").length,"orange"],["Ready to serve",currentOrders.filter(o=>o.status==="Ready").length,""],["Completed",currentOrders.filter(o=>o.status==="Served").length,""]].map(x=><div className="summary-row" key={x[0] as string}><span>{x[0]}</span><b>{x[1]}</b><small className={x[2] as string}>{x[0]==="Preparing"?"In progress":"Today"}</small></div>)}<button className="btn full" onClick={()=>setActive("Orders")}>Manage all orders</button></section></div>
-   <div className="lower-grid"><section className="panel"><div className="panel-heading"><div><h2>Recent orders</h2><p>Latest activity from your business</p></div><button className="text-btn" onClick={()=>setActive("Orders")}>See all</button></div>{currentOrders.slice(0,4).map(o=><div className="order-row" key={o.id}><div className="order-icon"><ShoppingBag size={16}/></div><div className="order-info"><b>{o.id} · {o.table}</b><small>{o.items}</small></div><b className="order-price">₹{o.total}</b><span className={"status "+o.status.toLowerCase()}>{o.status}</span></div>)}</section>
-   <section className="panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Common tasks, one click away</p></div><Sparkles size={17} className="spark"/></div><div className="quick-grid">{[["＋","Create order","Orders"],["▤","Update menu","Menu"],["▦","Manage tables","Tables"],["↗","View reports","Reports"]].map(a=><button key={a[1]} onClick={()=>a[2]==="Orders"?addOrder():setActive(a[2] as string)}><b>{a[0]}</b><span>{a[1]}</span></button>)}</div></section></div></>}
-   {active==="Orders"&&<section className="panel section-panel"><div className="panel-heading wrap"><div><h2>Orders</h2><p>Track and manage incoming orders</p></div><div className="order-tools"><div className="searchbox"><Search size={14}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search orders"/></div><button className="btn primary" onClick={addOrder}><Plus size={14}/> New order</button></div></div><div className="tabs">{["All","Preparing","Ready","Served"].map(f=><button className={filter===f?"selected":""} onClick={()=>setFilter(f)} key={f}>{f}</button>)}</div><div className="table-scroll"><table><thead><tr><th>ORDER</th><th>CHANNEL / TABLE</th><th>ITEMS</th><th>TIME</th><th>TOTAL</th><th>STATUS / ACTION</th></tr></thead><tbody>{filtered.map(o=><tr key={o.id}><td><b>{o.id}</b></td><td>{o.channel} · {o.table}</td><td>{o.items}</td><td>{o.time}</td><td><b>₹{o.total}</b></td><td><button className="btn small" onClick={()=>changeStatus(o.id)}>{o.status==="Preparing"?"Mark ready":o.status==="Ready"?"Mark served":"Served ✓"}</button></td></tr>)}</tbody></table>{filtered.length===0&&<div className="empty">No matching orders found.</div>}</div></section>}
-   {active==="Kitchen display"&&<><div className="section-intro"><div><h2>Kitchen display system</h2><p>Order tickets · Advance status as preparation progresses</p></div><span className="live-pill"><span className="live-dot"/>Live demo</span></div><div className="kitchen-grid">{currentOrders.filter(o=>o.status!=="Served").map(o=><div className="ticket" key={o.id}><div className="ticket-head"><b>{o.id}</b><span className="status preparing">{o.time}</span></div><small>{o.table} · {o.channel}</small><div className="ticket-items">{o.items.split(", ").map(x=><div key={x}><span>1 ×</span>{x}</div>)}</div><button className="btn primary full" onClick={()=>changeStatus(o.id)}>{o.status==="Preparing"?"Mark order ready":"Mark as served"}</button></div>)}</div></>}
-   {active==="Menu"&&<><div className="section-intro"><div><h2>Digital menu</h2><p>Manage dishes, prices and availability</p></div><button className="btn primary" onClick={()=>notify("Menu editor will be enabled with database-backed CRUD.")}><Plus size={14}/> Add item</button></div><div className="menu-grid">{d.menu.map(m=><article className="menu-card" key={m.name}><div className="food-img" style={{backgroundImage:"url("+m.img+")"}}/><div className="food-content"><span className="food-category">{m.category}</span><h3>{m.name}</h3><p>{m.desc}</p><div className="food-bottom"><b>₹{m.price}</b><span className="available">Available</span></div></div></article>)}</div></>}
-   {active==="Tables"&&<section className="panel section-panel"><div className="panel-heading"><div><h2>Floor & table management</h2><p>Sample floor plan · Main dining area</p></div><button className="btn" onClick={()=>notify("Table setup will be connected to branch settings.")}>Configure floor</button></div><div className="floor-grid">{Array.from({length:tenant==="restaurant"?18:12},(_,i)=><button key={i} className={[1,3,4,7,10,13].includes(i)?"occupied":""} onClick={()=>notify("Table "+(i+1)+" selected · Demo table details.")}><Grid2X2 size={19}/><b>Table {String(i+1).padStart(2,"0")}</b><small>{[1,3,4,7,10,13].includes(i)?"Occupied":"Available"}</small></button>)}</div><div className="legend"><span><i/>Available</span><span><i className="occupied-dot"/>Occupied</span></div></section>}
-   {active==="Inventory"&&<section className="panel section-panel"><div className="panel-heading"><div><h2>Inventory overview</h2><p>Ingredient stock levels · Sample data</p></div><button className="btn" onClick={()=>notify("Stock intake form will be added with inventory workflows.")}><Plus size={14}/> Add stock</button></div><div className="table-scroll"><table><thead><tr><th>INGREDIENT</th><th>IN STOCK</th><th>UNIT</th><th>REORDER LEVEL</th><th>STATUS</th></tr></thead><tbody>{(tenant==="restaurant"?[["Paneer","8","kg","5","Healthy"],["Basmati rice","3","kg","5","Low stock"],["Tomatoes","12","kg","4","Healthy"],["Cooking oil","2","L","5","Low stock"],["Chicken","14","kg","6","Healthy"]]:[["Coffee beans","4","kg","2","Healthy"],["Whole milk","3","L","5","Low stock"],["Chocolate","7","kg","2","Healthy"],["Croissant dough","12","pcs","8","Healthy"],["Paper cups","40","pcs","50","Low stock"]]).map(r=><tr key={r[0]}>{r.map((c,i)=><td key={i}>{i===4?<span className={"status "+(c==="Low stock"?"preparing":"served")}>{c}</span>:c}</td>)}</tr>)}</tbody></table></div></section>}
-   {active==="Customers"&&<section className="panel section-panel"><div className="panel-heading"><div><h2>Customer directory</h2><p>Sample profiles and visit history</p></div><button className="btn" onClick={()=>notify("Customer profiles will be populated from orders.")}>Export <Download size={14}/></button></div><div className="table-scroll"><table><thead><tr><th>CUSTOMER</th><th>PHONE</th><th>VISITS</th><th>TOTAL SPENT</th></tr></thead><tbody>{[["Aarav Sharma","98XXXXXX21","12","₹8,450"],["Priya Singh","97XXXXXX32","8","₹5,280"],["Rahul Kumar","99XXXXXX14","6","₹3,920"]].map(r=><tr key={r[0]}>{r.map(c=><td key={c}>{c}</td>)}</tr>)}</tbody></table></div></section>}
-   {active==="Reports"&&<><div className="stats compact">{[["Gross sales",tenant==="restaurant"?"₹1,84,250":"₹92,640"],["Orders completed",tenant==="restaurant"?"642":"418"],["Avg. order value",d.aov],["Best seller",tenant==="restaurant"?"Butter Chicken":"Iced Latte"]].map(x=><div className="stat" key={x[0]}><div className="stathead">{x[0]}</div><div className="statvalue">{x[1]}</div><div className="muted">This month · Sample data</div></div>)}</div><section className="panel"><div className="panel-heading"><div><h2>Sales trend</h2><p>Daily sales · Illustrative demo data</p></div></div><div className="chart tall">{[38,55,47,72,63,91,76,82,68,95,72,88].map((v,i)=><div className="barwrap" key={i}><div className={"bar "+(i===9?"highlight":"")} style={{height:v+"%"}}/></div>)}</div><div className="chartlabels">{["1","3","5","7","9","11","13","15","17","19","21","23"].map(x=><span key={x}>{x}</span>)}</div></section></>}
-   {active==="Settings"&&<section className="panel section-panel"><div className="panel-heading"><div><h2>Workspace settings</h2><p>Business profile and demo configuration</p></div><span className="live-pill">Demo profile</span></div><div className="settings-list"><div><small>BUSINESS NAME</small><b>{d.name}</b></div><div><small>BUSINESS TYPE</small><b>{d.kind}</b></div><div><small>LOCATION</small><b>{d.location}</b></div><div><small>CURRENCY</small><b>INR (₹)</b></div><div><small>BRANCHES</small><b>1 demo branch</b></div><div><small>WORKSPACE STATUS</small><b className="green">Active · Sample data</b></div></div><p className="settings-note">Tenant switching above lets you preview both independent demo businesses. Database-backed organization onboarding and staff permissions are the next integration step.</p></section>}
-   <footer>RestaurantOS <span>·</span> A CURAKART product <span>·</span> Demo workspace · Sample data only</footer>
-   </div></main></div>
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { BarChart3, Bell, ChefHat, ChevronDown, CircleDollarSign, Coffee, Grid2X2, LayoutDashboard, LogOut, Moon, Package, Plus, Search, Settings, ShoppingBag, Sun, Trash2, Utensils, Users, X } from "lucide-react";
+
+type Workspace = { id: string; name: string; slug: string; business_kind: "restaurant" | "cafe"; role: string };
+type MenuItem = { id: string; name: string; description: string | null; price: number; is_available: boolean; category_id: string | null; menu_categories?: { name: string } | null };
+type Order = { id: string; order_number: number; status: string; channel: string; customer_name: string | null; total_amount: number; created_at: string; order_items?: { item_name: string; quantity: number }[] };
+type InventoryItem = { id: string; name: string; quantity: number; unit: string; reorder_level: number };
+
+const supabase = createClient();
+const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(n || 0));
+const labelStatus = (s: string) => s.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
+
+export default function Home() {
+  const [session, setSession] = useState<any>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [branchId, setBranchId] = useState("");
+  const [branchName, setBranchName] = useState("Main Branch");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [active, setActive] = useState("Dashboard");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
+  const [businessName, setBusinessName] = useState("");
+  const [businessKind, setBusinessKind] = useState<"restaurant" | "cafe">("restaurant");
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemPrice, setNewItemPrice] = useState("150");
+  const [newItemCategory, setNewItemCategory] = useState("");
+  const [newStockName, setNewStockName] = useState("");
+  const [newStockQty, setNewStockQty] = useState("1");
+  const [newStockUnit, setNewStockUnit] = useState("kg");
+  const [search, setSearch] = useState("");
+
+  const loadWorkspaceData = useCallback(async (tenant: Workspace, preferredBranch?: string) => {
+    setBusy(true); setError("");
+    try {
+      const { data: branches, error: branchError } = await supabase.from("branches").select("id,name").eq("tenant_id", tenant.id).order("created_at");
+      if (branchError) throw branchError;
+      const branch = branches?.find((b: any) => b.id === preferredBranch) || branches?.[0];
+      if (!branch) throw new Error("No branch found for this workspace.");
+      setBranchId(branch.id); setBranchName(branch.name);
+      const [menuRes, orderRes, stockRes] = await Promise.all([
+        supabase.from("menu_items").select("id,name,description,price,is_available,category_id,menu_categories(name)").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("name"),
+        supabase.from("orders").select("id,order_number,status,channel,customer_name,total_amount,created_at,order_items(item_name,quantity)").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("created_at", { ascending: false }).limit(100),
+        supabase.from("inventory_items").select("id,name,quantity,unit,reorder_level").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("name")
+      ]);
+      if (menuRes.error) throw menuRes.error;
+      if (orderRes.error) throw orderRes.error;
+      if (stockRes.error) throw stockRes.error;
+      setMenu((menuRes.data || []) as unknown as MenuItem[]);
+      setOrders((orderRes.data || []) as unknown as Order[]);
+      setInventory((stockRes.data || []) as InventoryItem[]);
+    } catch (e: any) { setError(e.message || "Could not load workspace data."); }
+    finally { setBusy(false); }
+  }, []);
+
+  const loadMemberships = useCallback(async (userId: string) => {
+    setBusy(true); setError("");
+    const { data, error: membershipError } = await supabase.from("tenant_memberships").select("tenant_id,role,tenants(id,name,slug,business_kind)").eq("user_id", userId).eq("is_active", true);
+    if (membershipError) { setError(membershipError.message); setBusy(false); return; }
+    const list = (data || []).map((row: any) => ({ ...row.tenants, role: row.role })).filter((w: any) => w.id) as Workspace[];
+    setWorkspaces(list);
+    if (list.length) {
+      const current = list[0]; setWorkspace(current); await loadWorkspaceData(current);
+    } else { setWorkspace(null); setShowWorkspaceForm(true); setBusy(false); }
+  }, [loadWorkspaceData]);
+
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setSession(data.session); setAuthReady(true);
+      if (data.session?.user) void loadMemberships(data.session.user.id);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (nextSession?.user) void loadMemberships(nextSession.user.id);
+      else { setWorkspace(null); setWorkspaces([]); setOrders([]); setMenu([]); setInventory([]); }
+    });
+    return () => { mounted = false; listener.subscription.unsubscribe(); };
+  }, [loadMemberships]);
+
+  const submitAuth = async (e: React.FormEvent) => {
+    e.preventDefault(); setAuthError(""); setBusy(true);
+    try {
+      if (authMode === "signup") {
+        const { data, error: signError } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+        if (signError) throw signError;
+        if (!data.session) setAuthError("Account created. Check your email to confirm, then sign in.");
+        else setMessage("Account created. Set up your first workspace.");
+      } else {
+        const { error: signError } = await supabase.auth.signInWithPassword({ email, password });
+        if (signError) throw signError;
+      }
+    } catch (e: any) { setAuthError(e.message || "Authentication failed."); }
+    finally { setBusy(false); }
+  };
+
+  const seedWorkspace = async (tenantId: string, kind: "restaurant" | "cafe", bId: string) => {
+    const categoryNames = kind === "cafe" ? ["Coffee", "Tea & Coolers", "Quick Bites", "Desserts"] : ["Starters", "Main Course", "Beverages", "Desserts"];
+    const { data: cats, error: catError } = await supabase.from("menu_categories").insert(categoryNames.map((name, i) => ({ tenant_id: tenantId, branch_id: bId, name, sort_order: i + 1 }))).select("id,name");
+    if (catError) throw catError;
+    const examples = kind === "cafe"
+      ? [["Cappuccino","Coffee",160,"Espresso with steamed milk"],["Cold Coffee","Coffee",170,"Chilled creamy coffee"],["Iced Peach Tea","Tea & Coolers",130,"Fresh brewed iced tea"],["Veg Sandwich","Quick Bites",140,"Grilled sandwich"],["Chocolate Brownie","Desserts",120,"Warm chocolate brownie"]]
+      : [["Paneer Tikka","Starters",230,"Chargrilled paneer with house spices"],["Crispy Corn","Starters",150,"Crispy corn tossed with herbs"],["Paneer Butter Masala","Main Course",280,"Paneer in creamy tomato gravy"],["Dal Tadka","Main Course",190,"Yellow lentils tempered with spices"],["Masala Soda","Beverages",80,"Fresh lime and masala soda"],["Gulab Jamun","Desserts",100,"Warm milk dumplings in syrup"]];
+    const rows = examples.map(([name, category, price, description]) => ({ tenant_id: tenantId, branch_id: bId, category_id: cats?.find((c: any) => c.name === category)?.id, name, price, description, is_vegetarian: true }));
+    const { error: itemError } = await supabase.from("menu_items").insert(rows);
+    if (itemError) throw itemError;
+  };
+
+  const createWorkspace = async (e: React.FormEvent) => {
+    e.preventDefault(); setError(""); setBusy(true);
+    try {
+      const slug = businessName.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.random().toString(36).slice(2, 6);
+      const { data: tenantId, error: rpcError } = await supabase.rpc("create_workspace", { p_name: businessName, p_slug: slug, p_kind: businessKind, p_branch_name: "Main Branch" });
+      if (rpcError) throw rpcError;
+      const { data: branch, error: bError } = await supabase.from("branches").select("id").eq("tenant_id", tenantId).single();
+      if (bError) throw bError;
+      await seedWorkspace(tenantId, businessKind, branch.id);
+      const next: Workspace = { id: tenantId, name: businessName, slug, business_kind: businessKind, role: "owner" };
+      setWorkspace(next); setWorkspaces(old => [...old, next]); setShowWorkspaceForm(false); setBusinessName("");
+      await loadWorkspaceData(next, branch.id);
+      setMessage("Workspace created and starter menu loaded.");
+    } catch (e: any) { setError(e.message || "Could not create workspace."); }
+    finally { setBusy(false); }
+  };
+
+  const switchWorkspace = async (id: string) => {
+    const next = workspaces.find(w => w.id === id);
+    if (!next) return;
+    setWorkspace(next); await loadWorkspaceData(next);
+  };
+
+  const addOrder = async () => {
+    if (!workspace || !branchId) return;
+    setError(""); setBusy(true);
+    try {
+      const selected = menu.find(m => m.is_available);
+      const amount = Number(selected?.price || 0);
+      const { data: order, error: orderError } = await supabase.from("orders").insert({ tenant_id: workspace.id, branch_id: branchId, channel: "dine_in", status: "pending", customer_name: "Walk-in customer", subtotal: amount, total_amount: amount }).select("id,order_number,status,channel,customer_name,total_amount,created_at").single();
+      if (orderError) throw orderError;
+      if (selected) {
+        const { error: itemError } = await supabase.from("order_items").insert({ tenant_id: workspace.id, order_id: order.id, menu_item_id: selected.id, item_name: selected.name, quantity: 1, unit_price: amount, line_total: amount });
+        if (itemError) throw itemError;
+      }
+      await loadWorkspaceData(workspace, branchId);
+      setMessage("Order #" + order.order_number + " created.");
+    } catch (e: any) { setError(e.message || "Could not create order."); }
+    finally { setBusy(false); }
+  };
+
+  const updateOrder = async (order: Order) => {
+    if (!workspace) return;
+    const next = order.status === "pending" ? "preparing" : order.status === "preparing" ? "ready" : order.status === "ready" ? "served" : "completed";
+    const { error: updateError } = await supabase.from("orders").update({ status: next, updated_at: new Date().toISOString() }).eq("id", order.id).eq("tenant_id", workspace.id);
+    if (updateError) setError(updateError.message); else await loadWorkspaceData(workspace, branchId);
+  };
+
+  const addMenuItem = async (e: React.FormEvent) => {
+    e.preventDefault(); if (!workspace || !branchId) return;
+    setBusy(true); setError("");
+    try {
+      let categoryId = menu.find(m => m.menu_categories?.name === newItemCategory)?.category_id;
+      if (!categoryId) {
+        const { data: cat, error: catError } = await supabase.from("menu_categories").insert({ tenant_id: workspace.id, branch_id: branchId, name: newItemCategory || "General" }).select("id").single();
+        if (catError) throw catError; categoryId = cat.id;
+      }
+      const { error: insertError } = await supabase.from("menu_items").insert({ tenant_id: workspace.id, branch_id: branchId, category_id: categoryId, name: newItemName, price: Number(newItemPrice), description: "Added from workspace", is_vegetarian: false, is_available: true });
+      if (insertError) throw insertError;
+      setNewItemName(""); await loadWorkspaceData(workspace, branchId); setMessage("Menu item saved.");
+    } catch (e: any) { setError(e.message || "Could not add menu item."); }
+    finally { setBusy(false); }
+  };
+
+  const deleteMenuItem = async (id: string) => {
+    if (!workspace) return;
+    const { error: deleteError } = await supabase.from("menu_items").delete().eq("id", id).eq("tenant_id", workspace.id);
+    if (deleteError) setError(deleteError.message); else await loadWorkspaceData(workspace, branchId);
+  };
+
+  const addStock = async (e: React.FormEvent) => {
+    e.preventDefault(); if (!workspace || !branchId) return;
+    const { error: stockError } = await supabase.from("inventory_items").insert({ tenant_id: workspace.id, branch_id: branchId, name: newStockName, quantity: Number(newStockQty), unit: newStockUnit, reorder_level: 2 });
+    if (stockError) setError(stockError.message); else { setNewStockName(""); await loadWorkspaceData(workspace, branchId); }
+  };
+
+  const filteredOrders = useMemo(() => orders.filter(o => (String(o.order_number).includes(search) || (o.customer_name || "").toLowerCase().includes(search.toLowerCase()))), [orders, search]);
+  const todayOrders = orders.filter(o => new Date(o.created_at).toDateString() === new Date().toDateString());
+  const revenue = todayOrders.filter(o => !["cancelled"].includes(o.status)).reduce((sum, o) => sum + Number(o.total_amount), 0);
+  const preparing = orders.filter(o => ["pending","preparing"].includes(o.status)).length;
+  const ready = orders.filter(o => o.status === "ready").length;
+
+  if (!authReady) return <div className="auth-shell"><div className="auth-card">Loading RestaurantOS…</div></div>;
+  if (!session) return <div className="auth-shell"><form className="auth-card" onSubmit={submitAuth}><div className="brandmark auth-mark">R</div><div className="auth-kicker">CURAKART PRODUCT</div><h1>Restaurant<span>OS</span></h1><p>One workspace for every part of your restaurant or café.</p><div className="auth-tabs"><button type="button" className={authMode === "signin" ? "chosen" : ""} onClick={() => setAuthMode("signin")}>Sign in</button><button type="button" className={authMode === "signup" ? "chosen" : ""} onClick={() => setAuthMode("signup")}>Create account</button></div>{authMode === "signup" && <label>Your name<input required value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Full name" /></label>}<label>Email address<input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@business.com" /></label><label>Password<input type="password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" /></label>{authError && <div className="error-msg">{authError}</div>}<button className="btn primary auth-submit" disabled={busy}>{busy ? "Please wait…" : authMode === "signin" ? "Sign in to workspace" : "Create account"}</button><small>Secure sign-in powered by Supabase Auth.</small></form></div>;
+
+  return <div className={"app " + theme}>
+    <aside className="sidebar"><div className="brand"><div className="brandmark">R</div><span>Restaurant<span className="brandgreen">OS</span><small>BY CURAKART</small></span></div>
+      {workspaces.length > 0 && <div className="workspace-picker"><label>WORKSPACE</label><select value={workspace?.id || ""} onChange={e => void switchWorkspace(e.target.value)}>{workspaces.map(w => <option key={w.id} value={w.id}>{w.name} · {w.business_kind}</option>)}</select><button className="add-workspace" onClick={() => setShowWorkspaceForm(true)}><Plus size={13}/> Add workspace</button></div>}
+      <div className="navlabel">OPERATIONS</div>{[[ "Dashboard", LayoutDashboard ],["Orders",ShoppingBag],["Kitchen display",ChefHat],["Tables",Grid2X2],["Menu",Utensils],["Inventory",Package],["Customers",Users],["Reports",BarChart3],["Settings",Settings]].map(([name, Icon]: any) => <button key={name} className={"navitem " + (active === name ? "active" : "")} onClick={() => setActive(name)}><Icon size={17}/>{name}</button>)}
+      <div className="sidebarfoot"><div className="planline"><span className="live-dot"/>Connected workspace</div><div className="muted">Live database · Tenant-scoped access</div><button className="add-workspace" onClick={() => void supabase.auth.signOut()}><LogOut size={13}/> Sign out</button></div>
+    </aside>
+    <main className="main"><header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="topright"><span className="date">{session.user.email}</span><button className="iconbtn" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label="Toggle theme">{theme === "light" ? <Moon size={17}/> : <Sun size={17}/>}</button><div className="avatar">{(session.user.email || "U").slice(0,2).toUpperCase()}</div></div></header>
+      <div className="content"><div className="pagehead"><div><div className="eyebrow">{workspace ? workspace.business_kind.toUpperCase() + " · " + branchName.toUpperCase() : "WORKSPACE SETUP"}</div><h1>{active === "Dashboard" ? "Business overview" : active}</h1><p>{workspace ? "Live operational data from your RestaurantOS workspace." : "Create a workspace to start managing operations."}</p></div>{workspace && <div className="headactions"><button className="btn primary" onClick={() => void addOrder()} disabled={busy}><Plus size={15}/> New order</button></div>}</div>
+      {message && <div className="toast"><span>{message}</span><button onClick={() => setMessage("")}><X size={14}/></button></div>}{error && <div className="error-msg page-error">{error}<button onClick={() => setError("")}><X size={14}/></button></div>}
+      {showWorkspaceForm && <section className="panel section-panel"><div className="panel-heading"><div><h2>Create a business workspace</h2><p>Each workspace is isolated from other businesses.</p></div>{workspaces.length > 0 && <button className="iconbtn" onClick={() => setShowWorkspaceForm(false)}><X size={17}/></button>}</div><form className="inline-form" onSubmit={createWorkspace}><label>Business name<input required minLength={2} value={businessName} onChange={e => setBusinessName(e.target.value)} placeholder="e.g. Spice Route Kitchen"/></label><label>Business type<select value={businessKind} onChange={e => setBusinessKind(e.target.value as "restaurant" | "cafe")}><option value="restaurant">Restaurant</option><option value="cafe">Café</option></select></label><button className="btn primary" disabled={busy}>{busy ? "Creating…" : "Create workspace"}</button></form></section>}
+      {workspace && !showWorkspaceForm && <>
+        {active === "Dashboard" && <><div className="stats"><div className="stat"><div className="stathead">Today's revenue <CircleDollarSign size={17}/></div><div className="statvalue">{money(revenue)}</div><div className="trend">Calculated from today's orders</div></div><div className="stat"><div className="stathead">Today's orders <ShoppingBag size={17}/></div><div className="statvalue">{todayOrders.length}</div><div className="trend">Live database count</div></div><div className="stat"><div className="stathead">Preparing <ChefHat size={17}/></div><div className="statvalue">{preparing}</div><div className="trend">Kitchen queue</div></div><div className="stat"><div className="stathead">Ready to serve <Bell size={17}/></div><div className="statvalue">{ready}</div><div className="trend">Awaiting service</div></div></div><div className="lower-grid"><section className="panel"><div className="panel-heading"><div><h2>Recent orders</h2><p>Latest orders stored in the database</p></div><button className="text-btn" onClick={() => setActive("Orders")}>View all</button></div>{orders.slice(0,6).map(o => <div className="order-row" key={o.id}><div className="order-icon"><ShoppingBag size={16}/></div><div className="order-info"><b>#{o.order_number} · {o.customer_name || "Walk-in"}</b><small>{(o.order_items || []).map(i => i.item_name + " × " + i.quantity).join(", ") || o.channel}</small></div><b className="order-price">{money(o.total_amount)}</b><span className={"status " + o.status}>{labelStatus(o.status)}</span></div>)}{orders.length === 0 && <div className="empty">No orders yet. Create your first order.</div>}</section><section className="panel"><div className="panel-heading"><div><h2>Workspace snapshot</h2><p>Live records</p></div></div>{[["Menu items",menu.length],["Inventory items",inventory.length],["Total orders",orders.length],["Access role",workspace.role]].map(([k,v]) => <div className="summary-row" key={k as string}><span>{k}</span><b>{v}</b></div>)}</section></div></>}
+        {active === "Orders" && <section className="panel section-panel"><div className="panel-heading wrap"><div><h2>Orders</h2><p>Create orders and move them through the service workflow.</p></div><div className="order-tools"><div className="searchbox"><Search size={14}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search order number"/></div><button className="btn primary" onClick={() => void addOrder()}><Plus size={14}/> New order</button></div></div><div className="table-scroll"><table><thead><tr><th>ORDER</th><th>CUSTOMER</th><th>CHANNEL</th><th>ITEMS</th><th>TOTAL</th><th>STATUS / ACTION</th></tr></thead><tbody>{filteredOrders.map(o => <tr key={o.id}><td><b>#{o.order_number}</b></td><td>{o.customer_name || "Walk-in"}</td><td>{labelStatus(o.channel)}</td><td>{(o.order_items || []).map(i => i.item_name + " × " + i.quantity).join(", ") || "—"}</td><td><b>{money(o.total_amount)}</b></td><td><button className="btn small" onClick={() => void updateOrder(o)}>{o.status === "completed" ? "Completed ✓" : "Advance · " + labelStatus(o.status)}</button></td></tr>)}</tbody></table>{filteredOrders.length === 0 && <div className="empty">No orders found.</div>}</div></section>}
+        {active === "Kitchen display" && <><div className="section-intro"><div><h2>Kitchen display</h2><p>Advance each ticket as preparation progresses.</p></div></div><div className="kitchen-grid">{orders.filter(o => !["served","completed","cancelled"].includes(o.status)).map(o => <div className="ticket" key={o.id}><div className="ticket-head"><b>#{o.order_number}</b><span className={"status " + o.status}>{labelStatus(o.status)}</span></div><small>{o.customer_name || "Walk-in"} · {new Date(o.created_at).toLocaleTimeString()}</small><div className="ticket-items">{(o.order_items || []).map((i,idx) => <div key={idx}><span>{i.quantity} ×</span>{i.item_name}</div>)}</div><button className="btn primary full" onClick={() => void updateOrder(o)}>Advance order</button></div>)}</div>{orders.filter(o => !["served","completed","cancelled"].includes(o.status)).length === 0 && <div className="empty">Kitchen queue is clear.</div>}</>}
+        {active === "Menu" && <><div className="section-intro"><div><h2>Digital menu</h2><p>Changes are saved to your Supabase database.</p></div></div><section className="panel"><form className="inline-form" onSubmit={addMenuItem}><label>Item name<input required value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder="e.g. Paneer Tikka"/></label><label>Category<input required value={newItemCategory} onChange={e => setNewItemCategory(e.target.value)} placeholder="Starters"/></label><label>Price (₹)<input type="number" min="0" step="1" required value={newItemPrice} onChange={e => setNewItemPrice(e.target.value)}/></label><button className="btn primary" disabled={busy}><Plus size={14}/> Add item</button></form></section><div className="menu-grid">{menu.map(m => <article className="menu-card" key={m.id}><div className="food-content"><span className="food-category">{m.menu_categories?.name || "Menu"}</span><h3>{m.name}</h3><p>{m.description || "—"}</p><div className="food-bottom"><b>{money(m.price)}</b><button className="iconbtn" aria-label="Delete menu item" onClick={() => void deleteMenuItem(m.id)}><Trash2 size={15}/></button></div></div></article>)}</div>{menu.length === 0 && <div className="empty">No menu items yet. Add your first item above.</div>}</>}
+        {active === "Inventory" && <><div className="section-intro"><div><h2>Inventory</h2><p>Track stock and identify items below reorder level.</p></div></div><section className="panel"><form className="inline-form" onSubmit={addStock}><label>Ingredient<input required value={newStockName} onChange={e => setNewStockName(e.target.value)} placeholder="e.g. Coffee beans"/></label><label>Quantity<input type="number" min="0" step="0.1" required value={newStockQty} onChange={e => setNewStockQty(e.target.value)}/></label><label>Unit<input required value={newStockUnit} onChange={e => setNewStockUnit(e.target.value)}/></label><button className="btn primary"><Plus size={14}/> Add stock</button></form></section><section className="panel section-panel table-scroll"><table><thead><tr><th>ITEM</th><th>QUANTITY</th><th>UNIT</th><th>REORDER AT</th><th>STATUS</th></tr></thead><tbody>{inventory.map(i => <tr key={i.id}><td>{i.name}</td><td>{i.quantity}</td><td>{i.unit}</td><td>{i.reorder_level}</td><td><span className={"status " + (i.quantity <= i.reorder_level ? "preparing" : "served")}>{i.quantity <= i.reorder_level ? "Low stock" : "Healthy"}</span></td></tr>)}</tbody></table>{inventory.length === 0 && <div className="empty">No inventory records yet.</div>}</section></>}
+        {active === "Tables" && <section className="panel section-panel"><h2>Dining tables</h2><p>Table setup is branch-specific. This branch currently has {0} configured tables.</p><div className="empty">Table CRUD is the next operational module; orders, menu and inventory are connected now.</div></section>}
+        {active === "Customers" && <section className="panel section-panel"><h2>Customers</h2><p>Customer profiles will be derived from customer details on orders.</p><div className="empty">No separate customer CRM table has been added yet.</div></section>}
+        {active === "Reports" && <section className="panel section-panel"><h2>Reports</h2><div className="stats compact"><div className="stat"><div className="stathead">Revenue · loaded orders</div><div className="statvalue">{money(orders.reduce((s,o) => s + Number(o.total_amount),0))}</div></div><div className="stat"><div className="stathead">Orders loaded</div><div className="statvalue">{orders.length}</div></div><div className="stat"><div className="stathead">Average order</div><div className="statvalue">{money(orders.length ? orders.reduce((s,o) => s + Number(o.total_amount),0) / orders.length : 0)}</div></div><div className="stat"><div className="stathead">Menu items</div><div className="statvalue">{menu.length}</div></div></div></section>}
+        {active === "Settings" && <section className="panel section-panel"><h2>Workspace settings</h2><div className="settings-list"><div><small>BUSINESS</small><b>{workspace.name}</b></div><div><small>TYPE</small><b>{workspace.business_kind}</b></div><div><small>BRANCH</small><b>{branchName}</b></div><div><small>YOUR ROLE</small><b>{workspace.role}</b></div><div><small>DATABASE</small><b className="green">Connected · Supabase</b></div><div><small>AUTHENTICATION</small><b className="green">Signed in</b></div></div></section>}
+      </>}
+      <footer>RestaurantOS · A CURAKART product · Live tenant-scoped workspace</footer></div></main>
+  </div>;
 }
