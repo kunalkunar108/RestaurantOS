@@ -23,7 +23,7 @@ The current phase does not yet gate every feature surface (for example reports, 
 ## Platform console
 - Route: `/platform`
 - Reads only tenant metadata and subscription/payment data; it does not grant platform operators broad access to restaurant orders, customer profiles or inventory.
-- Platform admin access is not self-service. Bootstrap the initial CURAKART owner account once from Supabase SQL Editor:
+- Platform admin access is not self-service. The owner role can change plans, subscriptions, payments and workspace status; support role is read-only. Bootstrap the initial CURAKART owner account once from Supabase SQL Editor:
 
 ```sql
 insert into public.platform_admins(user_id, role)
