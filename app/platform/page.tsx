@@ -7,7 +7,7 @@ const supabase: any = createClient();
 type Plan = { id: string; slug: string; name: string; description: string | null; monthly_price: number | null; yearly_price: number | null; currency_code: string; limits: Record<string, unknown>; features: Record<string, unknown>; is_active: boolean; is_public: boolean; sort_order: number };
 type Tenant = { id: string; name: string; slug: string; phone: string | null; email: string | null; is_active: boolean; created_at: string };
 type Subscription = { id: string; tenant_id: string; plan_id: string | null; status: string; billing_cycle: string; starts_at: string | null; ends_at: string | null; trial_ends_at: string | null; notes: string | null; created_at: string };
-type Payment = { id: string; tenant_id: string; subscription_id: string; amount: number; payment_method: string; reference: string | null; paid_at: string; period_start: string | null; period_end: string | null };
+type Payment = { id: string; tenant_id: string; subscription_id: string; amount: number; payment_method: string; reference: string | null; paid_at: string; period_start: string | null; period_end: string | null; notes?: string | null };
 
 const currentStatuses = ["pending_activation", "trial", "active", "past_due", "suspended"];
 const statusLabel = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
