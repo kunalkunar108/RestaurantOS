@@ -57,24 +57,30 @@ export default function PlatformPage() {
   const [onboardCity, setOnboardCity] = useState("");
   const [onboardOwnerId, setOnboardOwnerId] = useState("");
   const [onboardPlan, setOnboardPlan] = useState("");
+  const [platformAdmins, setPlatformAdmins] = useState<{user_id:string;role:string;created_at:string}[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [platformMetrics, setPlatformMetrics] = useState<any>(null);
+  const [newAdminId, setNewAdminId] = useState("");
+  const [newAdminRole, setNewAdminRole] = useState("support");
 
   const selectedSubscription = useMemo(() => subscriptions.find(s => s.tenant_id === selectedTenant && currentStatuses.includes(s.status)) || null, [subscriptions, selectedTenant]);
 
   const loadData = async () => {
     setLoading(true); setError("");
     try {
-      const [planRes, tenantRes, subRes, payRes] = await Promise.all([
+      const [planRes, tenantRes, subRes, payRes, adminRes, auditRes, metricsRes] = await Promise.all([
         supabase.from("subscription_plans").select("*").order("sort_order").order("name"),
         supabase.from("tenants").select("id,name,slug,phone,email,is_active,created_at").order("created_at", { ascending: false }),
         supabase.from("tenant_subscriptions").select("*").order("created_at", { ascending: false }),
         supabase.from("subscription_payments").select("*").order("paid_at", { ascending: false }).limit(200),
+        supabase.from("platform_admins").select("user_id,role,created_at").order("created_at"),
+        supabase.from("platform_audit_logs").select("id,tenant_id,actor_id,action,entity_type,entity_id,before_data,after_data,created_at").order("created_at",{ascending:false}).limit(100),
+        supabase.rpc("get_platform_metrics"),
       ]);
-      if (planRes.error) throw planRes.error;
-      if (tenantRes.error) throw tenantRes.error;
-      if (subRes.error) throw subRes.error;
-      if (payRes.error) throw payRes.error;
+      for (const result of [planRes,tenantRes,subRes,payRes,adminRes,auditRes,metricsRes]) if (result.error) throw result.error;
       setPlans(planRes.data || []); setTenants(tenantRes.data || []);
       setSubscriptions(subRes.data || []); setPayments(payRes.data || []);
+      setPlatformAdmins(adminRes.data || []); setAuditLogs(auditRes.data || []); setPlatformMetrics(metricsRes.data || {});
       if (!selectedTenant && tenantRes.data?.length) setSelectedTenant(tenantRes.data[0].id);
     } catch (e: any) { setError(e.message || "Could not load platform data."); }
     finally { setLoading(false); }
@@ -188,6 +194,35 @@ export default function PlatformPage() {
     finally { setSaving(false); }
   };
 
+  const savePlatformAdmin = async (event: React.FormEvent) => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      const userId = newAdminId.trim();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) throw new Error("Enter a valid Supabase Auth user UUID.");
+      const { error: saveError } = await supabase.from("platform_admins").insert({user_id:userId,role:newAdminRole});
+      if (saveError) throw saveError;
+      setNewAdminId(""); setNewAdminRole("support"); setNotice("Platform administrator added."); await loadData();
+    } catch(e:any) { setError(e.message || "Could not add administrator."); }
+    finally { setSaving(false); }
+  };
+
+  const updatePlatformAdminRole = async (userId:string, role:string) => {
+    if (userId===session.user.id && role!=="owner") { setError("You cannot demote your own active session. Another owner must manage this account."); return; }
+    setSaving(true); setError(""); setNotice("");
+    const {error:updateError}=await supabase.from("platform_admins").update({role}).eq("user_id",userId);
+    if(updateError) setError(updateError.message); else {setNotice("Administrator role updated."); await loadData();}
+    setSaving(false);
+  };
+
+  const removePlatformAdmin = async (userId:string) => {
+    if(userId===session.user.id) {setError("You cannot remove your own active session."); return;}
+    if(!window.confirm("Remove this platform administrator? Their restaurant account and data will not be deleted.")) return;
+    setSaving(true); setError(""); setNotice("");
+    const {error:deleteError}=await supabase.from("platform_admins").delete().eq("user_id",userId);
+    if(deleteError) setError(deleteError.message); else {setNotice("Platform administrator removed."); await loadData();}
+    setSaving(false);
+  };
+
   const toggleTenant = async (tenant: Tenant) => {
     setSaving(true); setError(""); setNotice("");
     const { error: updateError } = await supabase.from("tenants").update({ is_active: !tenant.is_active }).eq("id", tenant.id);
@@ -294,6 +329,13 @@ export default function PlatformPage() {
       <section className="panel section-panel"><div className="panel-heading"><div><h2>All workspaces</h2><p>Platform-level tenant metadata only. Restaurant orders, customers and operational records are not exposed here.</p></div></div>
         <div className="table-scroll"><table><thead><tr><th>RESTAURANT</th><th>CREATED</th><th>SUBSCRIPTION</th><th>ACCOUNT</th><th></th></tr></thead><tbody>
           {tenants.map(t=>{const s=subscriptions.find(x=>x.tenant_id===t.id&&currentStatuses.includes(x.status));const p=plans.find(x=>x.id===s?.plan_id);return <tr key={t.id}><td><b>{t.name}</b><br/><small>{t.slug}</small></td><td>{new Date(t.created_at).toLocaleDateString()}</td><td>{p?.name||"Unassigned"} · {s?statusLabel(s.status):"No record"}</td><td><span className="status">{t.is_active?"Enabled":"Disabled"}</span></td><td><button className="btn small" onClick={()=>{setSelectedTenant(t.id);window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});}}>Manage</button></td></tr>})}
+        </tbody></table></div>
+      </section>
+      <section className="panel section-panel">
+        <div className="panel-heading"><div><h2>Platform audit log</h2><p>Latest 100 changes to platform admins, plans, subscriptions, manual payments and workspace access. Audit rows are database-generated and read-only here.</p></div></div>
+        <div className="table-scroll"><table><thead><tr><th>TIME</th><th>ACTION</th><th>ENTITY</th><th>ENTITY ID</th><th>ACTOR</th><th>CHANGE</th></tr></thead><tbody>
+          {auditLogs.map(log=><tr key={log.id}><td>{new Date(log.created_at).toLocaleString()}</td><td><b>{statusLabel(log.action)}</b></td><td>{statusLabel(log.entity_type)}</td><td><code>{log.entity_id||"—"}</code></td><td><code>{log.actor_id||"System"}</code></td><td><small>{log.before_data?JSON.stringify(log.before_data):"—"} → {log.after_data?JSON.stringify(log.after_data):"—"}</small></td></tr>)}
+          {!auditLogs.length&&<tr><td colSpan={6} className="empty">No platform actions have been recorded yet.</td></tr>}
         </tbody></table></div>
       </section>
       <p className="muted" style={{marginTop:18}}>Signed in as platform {adminRole}. Plan prices are not prefilled. Only configure and activate a plan after CURAKART has decided its commercial terms.</p>
