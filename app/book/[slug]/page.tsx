@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -19,10 +19,6 @@ function dateInTimezone(timeZone:string,offsetDays=0){
  const value=(k:string)=>Number(parts.find(p=>p.type===k)?.value||0);
  const d=new Date(Date.UTC(value("year"),value("month")-1,value("day")+offsetDays));
  return [d.getUTCFullYear(),String(d.getUTCMonth()+1).padStart(2,"0"),String(d.getUTCDate()).padStart(2,"0")].join("-");
-}
-function localTimePlus(hours:number){
- const d=new Date(Date.now()+hours*3600000);
- return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
 }
 
 export default function PublicBookingPage(){
@@ -71,7 +67,6 @@ export default function PublicBookingPage(){
 
  const minDate=dateInTimezone(info.timezone||"Asia/Kolkata");
  const maxDate=dateInTimezone(info.timezone||"Asia/Kolkata",60);
- const minTime=useMemo(()=>date===minDate?localTimePlus(1):"00:00",[date,minDate]);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(!info)return;
   setError("");
