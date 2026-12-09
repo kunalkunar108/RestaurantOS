@@ -31,6 +31,7 @@ export default function Home() {
   const [fullName, setFullName] = useState("");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [featureAccess, setFeatureAccess] = useState<Record<string, boolean>>({});
   const [branchId, setBranchId] = useState("");
   const [branchName, setBranchName] = useState("Main Branch");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -99,6 +100,11 @@ export default function Home() {
     try {
       const { data: branches, error: branchError } = await supabase.from("branches").select("id,name,slug,city,phone,is_active").eq("tenant_id", tenant.id).order("created_at");
       if (branchError) throw branchError;
+      const { data: entitlementData, error: entitlementError } = await supabase.rpc("get_tenant_usage_snapshot", { p_tenant_id: tenant.id });
+      if (entitlementError) throw entitlementError;
+      const nextFeatureAccess = entitlementData?.feature_access || {};
+      setFeatureAccess(nextFeatureAccess);
+      if ((active === "Inventory" && nextFeatureAccess.inventory === false) || (active === "Reservations" && nextFeatureAccess.reservations === false) || (active === "Reports" && nextFeatureAccess.reports === false)) setActive("Dashboard");
       const branch = branches?.find((b: any) => b.id === preferredBranch) || branches?.[0];
       if (!branch) throw new Error("No branch found for this workspace.");
       setBranchId(branch.id); setBranchName(branch.name);
@@ -468,7 +474,7 @@ export default function Home() {
   return <div className={"app " + theme}>
     <aside className="sidebar"><div className="brand"><div className="brandmark">R</div><span>Restaurant<span className="brandgreen">OS</span><small>BY CURAKART</small></span></div>
       {workspaces.length > 0 && <div className="workspace-picker"><label>WORKSPACE</label><select value={workspace?.id || ""} onChange={e => void switchWorkspace(e.target.value)}>{workspaces.map(w => <option key={w.id} value={w.id}>{w.name} · {w.business_kind}</option>)}</select><button className="add-workspace" onClick={() => setShowWorkspaceForm(true)}><Plus size={13}/> Add workspace</button></div>}
-      <div className="navlabel">OPERATIONS</div>{[[ "Dashboard", LayoutDashboard ],["Orders",ShoppingBag],["Billing",CircleDollarSign],["Expenses",Receipt],["Staff",Users],["Branches",Store],["Kitchen display",ChefHat],["Tables",Grid2X2],["Reservations",CalendarDays],["Menu",Utensils],["Inventory",Package],["Customers",Users],["Reports",BarChart3],["Settings",Settings]].filter((entry:any)=>{const name=entry[0];const role=workspace?.role||"";if(["Expenses","Staff","Branches","Inventory","Settings","Tables"].includes(name))return ["owner","manager"].includes(role);if(name==="Billing")return ["owner","manager","cashier"].includes(role);if(name==="Reports")return ["owner","manager"].includes(role);if(["Reservations","Customers"].includes(name))return role!=="kitchen";if(name==="Orders")return role!=="kitchen";return true;}).map(([name, Icon]: any) => <button key={name} className={"navitem " + (active === name ? "active" : "")} onClick={() => setActive(name)}><Icon size={17}/>{name}</button>)}
+      <div className="navlabel">OPERATIONS</div>{[[ "Dashboard", LayoutDashboard ],["Orders",ShoppingBag],["Billing",CircleDollarSign],["Expenses",Receipt],["Staff",Users],["Branches",Store],["Kitchen display",ChefHat],["Tables",Grid2X2],["Reservations",CalendarDays],["Menu",Utensils],["Inventory",Package],["Customers",Users],["Reports",BarChart3],["Settings",Settings]].filter((entry:any)=>{const name=entry[0];const role=workspace?.role||"";if(["Expenses","Staff","Branches","Inventory","Settings","Tables"].includes(name))return ["owner","manager"].includes(role);if(name==="Billing")return ["owner","manager","cashier"].includes(role);if(name==="Reports")return ["owner","manager"].includes(role) && featureAccess.reports!==false;if(name==="Inventory")return ["owner","manager"].includes(role) && featureAccess.inventory!==false;if(name==="Reservations")return role!=="kitchen" && featureAccess.reservations!==false;if(name==="Customers")return role!=="kitchen";if(name==="Orders")return role!=="kitchen";return true;}).map(([name, Icon]: any) => <button key={name} className={"navitem " + (active === name ? "active" : "")} onClick={() => setActive(name)}><Icon size={17}/>{name}</button>)}
       <a className="navitem" href="/subscription"><Receipt size={17}/>Subscription</a>
       <div className="sidebarfoot"><div className="planline"><span className="live-dot"/>Connected workspace</div><div className="muted">Live database · Tenant-scoped access</div><button className="add-workspace" onClick={() => void supabase.auth.signOut()}><LogOut size={13}/> Sign out</button></div>
     </aside>
