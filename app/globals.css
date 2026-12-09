@@ -44,3 +44,12 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}.sidebar{width:252
 .reservation-schedule td small{display:block;color:var(--muted);margin-top:4px;font-size:8px}
 .reservation-schedule td select{max-width:130px}
 @media(max-width:760px){.reservation-form label{min-width:100%}.reservation-schedule .panel-heading{align-items:flex-start;flex-wrap:wrap}.reservation-schedule .panel-heading input{max-width:100%}}
+
+/* Customer management */
+.customer-stats{margin-top:16px}
+.customer-form{margin-top:14px}
+.customer-form label{min-width:170px}
+.customer-list{margin-top:16px}
+.customer-list .searchbox input{width:165px}
+.customer-note{display:block;max-width:180px;white-space:normal;color:var(--muted);font-size:9px;margin-top:4px;line-height:1.4}
+@media(max-width:760px){.customer-form label{min-width:100%}.customer-list .panel-heading{align-items:flex-start;flex-wrap:wrap}.customer-list .searchbox{width:100%}.customer-list .searchbox input{width:100%}}
