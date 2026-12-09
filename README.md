@@ -65,6 +65,10 @@ Managers can define ingredient recipes against menu items. When an order item is
 
 The application uses workspace membership and database RLS. The UI hides finance and administration areas from roles that should not use them, but UI visibility is not the security boundary: database policies enforce access. Review role policies whenever adding a new query, table, RPC or dashboard section.
 
+## Backup and recovery
+
+The Supabase Free plan does not include automatic database backups. See [Backup and recovery](docs/backup-recovery.md) for the encrypted PowerShell backup and restore scripts. Do not commit database dumps, connection strings, age private keys, or unencrypted backups to this repository.
+
 ## Deployment
 
 The production project is connected to the GitHub repository `kunalkunar108/RestaurantOS`. Configure the two public Supabase environment variables above in Vercel and apply database migrations before directing real users to a deployment.
