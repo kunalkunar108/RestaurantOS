@@ -235,7 +235,7 @@ export default function PlatformPage() {
           <label>First branch name<input required value={onboardBranch} onChange={e=>{setOnboardBranch(e.target.value);setOnboardBranchSlug(e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));}}/></label>
           <label>Branch slug<input required value={onboardBranchSlug} onChange={e=>setOnboardBranchSlug(e.target.value)}/></label>
           <label>City<input value={onboardCity} onChange={e=>setOnboardCity(e.target.value)} placeholder="City"/></label>
-          <label>Initial plan (optional)<select value={onboardPlan} onChange={e=>setOnboardPlan(e.target.value)}><option value="">No plan — pending activation</option>{plans.filter(p=>p.is_active).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label>Initial plan (optional)<select value={onboardPlan} onChange={e=>setOnboardPlan(e.target.value)}><option value="">No plan — pending activation</option>{plans.filter(p=>p.is_active && p.slug !== "legacy").map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label style={{gridColumn:"1 / -1"}}>Existing Supabase Auth user ID (optional)<input value={onboardOwnerId} onChange={e=>setOnboardOwnerId(e.target.value)} placeholder="Leave blank to send an owner invitation"/></label>
           <div style={{gridColumn:"1 / -1"}}><button className="btn primary" disabled={saving || !onboardName.trim() || !onboardEmail.trim()}>{saving?"Creating workspace…":"Create workspace and invite owner"}</button></div>
         </form>
@@ -268,7 +268,7 @@ export default function PlatformPage() {
         </div>
         {selectedTenantRecord && <div className="settings-list" style={{marginTop:12}}><div><small>CONTACT</small><b>{selectedTenantRecord.email || "No email"} · {selectedTenantRecord.phone || "No phone"}</b></div><div><small>CURRENT PLAN</small><b>{currentPlan?.name || "No plan assigned"} · {selectedSubscription?statusLabel(selectedSubscription.status):"Unassigned"}</b></div><div><small>VALIDITY</small><b>{selectedSubscription?.ends_at?new Date(selectedSubscription.ends_at).toLocaleString():"No expiry set"}</b></div></div>}
         <form onSubmit={assignSubscription} style={{ display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginTop:16 }}>
-          <label>Plan<select required value={subPlan} onChange={e=>setSubPlan(e.target.value)}><option value="">Choose plan</option>{plans.filter(p=>p.is_active).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label>Plan<select required value={subPlan} onChange={e=>setSubPlan(e.target.value)}><option value="">Choose plan</option>{plans.filter(p=>p.is_active && p.slug !== "legacy").map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <label>Status<select value={subStatus} onChange={e=>setSubStatus(e.target.value)}>{["active","trial","past_due","suspended","pending_activation"].map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
           <label>Billing cycle<select value={billingCycle} onChange={e=>setBillingCycle(e.target.value)}>{["monthly","yearly","custom","complimentary"].map(s=><option key={s} value={s}>{statusLabel(s)}</option>)}</select></label>
           <label>Starts at<input type="datetime-local" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label>
