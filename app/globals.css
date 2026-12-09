@@ -69,3 +69,10 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}.sidebar{width:252
 .customer-history-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:11px}
 .customer-history-row small{display:block;color:var(--muted);font-size:9px;margin-top:4px}
 @media(max-width:760px){.customer-filters{width:100%}.customer-filters>select,.customer-filters .searchbox{width:100%}.customer-history-grid{grid-template-columns:1fr}.customer-profile-actions{align-self:flex-start}}
+
+
+.branch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:12px}
+.branch-card{display:flex;flex-direction:column;gap:9px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.branch-card small{color:var(--muted);font-size:10px}
+.branch-card .btn{align-self:flex-start}
+@media(max-width:700px){.branch-grid{grid-template-columns:1fr}}
