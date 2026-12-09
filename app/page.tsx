@@ -110,7 +110,7 @@ export default function Home() {
         supabase.from("dining_tables").select("id,label,capacity,area,is_active").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("label"),
         supabase.from("reservations").select("id,customer_id,table_id,customer_name,customer_phone,party_size,reservation_at,duration_minutes,status,notes").eq("tenant_id", tenant.id).eq("branch_id", branch.id).order("reservation_at"),
         supabase.from("customer_activity").select("id,full_name,phone,email,notes,created_at,order_count,total_spent,last_order_at,reservation_count,last_reservation_at").eq("tenant_id", tenant.id).order("full_name"),
-        canTakePayments ? supabase.from("payments").select("id,order_id,method,amount,reference,status,created_at").eq("tenant_id",tenant.id).order("created_at",{ascending:false}).limit(300) : Promise.resolve({data:[],error:null}),
+        canTakePayments ? supabase.from("payments").select("id,order_id,method,amount,reference,status,created_at,orders!inner(branch_id,order_number)").eq("tenant_id",tenant.id).eq("orders.branch_id",branch.id).order("created_at",{ascending:false}).limit(300) : Promise.resolve({data:[],error:null}),
         canManage ? supabase.from("expenses").select("id,category,description,amount,payment_method,expense_date,reference,created_at").eq("tenant_id",tenant.id).eq("branch_id",branch.id).order("expense_date",{ascending:false}).limit(300) : Promise.resolve({data:[],error:null}),
         supabase.from("tenant_memberships").select("id,user_id,role,is_active,created_at").eq("tenant_id",tenant.id).order("created_at"),
         canManage ? supabase.from("menu_item_recipes").select("id,menu_item_id,inventory_item_id,quantity_per_item,menu_items(name),inventory_items(name,unit)").eq("tenant_id",tenant.id).eq("branch_id",branch.id).order("created_at") : Promise.resolve({data:[],error:null})
@@ -399,7 +399,7 @@ export default function Home() {
   const reportSalesOrders=orders.filter(o=>o.status!=="cancelled");
   const reportRevenue=reportSalesOrders.reduce((sum,o)=>sum+Number(o.total_amount),0);
   const reportAverage=reportSalesOrders.length?reportRevenue/reportSalesOrders.length:0;
-  const paymentMethodTotals=useMemo(()=>payments.filter(p=>p.status==="recorded").reduce((map,p)=>{map[p.method]=(map[p.method]||0)+Number(p.amount);return map;},{} as Record<string,number>),[payments]);
+  const paymentMethodTotals=useMemo(()=>payments.filter(p=>p.status==="recorded"&&orders.some(o=>o.id===p.order_id)).reduce((map,p)=>{map[p.method]=(map[p.method]||0)+Number(p.amount);return map;},{} as Record<string,number>),[payments,orders]);
   const expenseCategoryTotals=useMemo(()=>expenses.reduce((map,x)=>{map[x.category]=(map[x.category]||0)+Number(x.amount);return map;},{} as Record<string,number>),[expenses]);
   const topSellingItems=useMemo(()=>{const map:Record<string,number>={};for(const o of reportSalesOrders)for(const item of o.order_items||[])map[item.item_name]=(map[item.item_name]||0)+Number(item.quantity);return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8);},[reportSalesOrders]);
 
