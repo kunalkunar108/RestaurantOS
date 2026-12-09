@@ -254,12 +254,6 @@ export default function PlatformPage() {
       {error && <div className="toast" style={{ background: "#fff0ed", color: "#a33" }}>{error}<button onClick={() => setError("")}>×</button></div>}
       {notice && <div className="toast">{notice}<button onClick={() => setNotice("")}>×</button></div>}
       <div className="stats">
-        <div className="stat"><div className="stathead">RESTAURANT WORKSPACES</div><div className="statvalue">{tenants.length}</div><div className="trend">Tenant accounts registered</div></div>
-        <div className="stat"><div className="stathead">ACTIVE SUBSCRIPTIONS</div><div className="statvalue">{subscriptions.filter(s => s.status === "active").length}</div><div className="trend">Currently marked active</div></div>
-        <div className="stat"><div className="stathead">PENDING ACTIVATION</div><div className="statvalue">{subscriptions.filter(s => s.status === "pending_activation").length}</div><div className="trend">Awaiting plan assignment</div></div>
-        <div className="stat"><div className="stathead">PAYMENT RECORDS</div><div className="statvalue">{payments.length}</div><div className="trend">Manual collections recorded</div></div>
-      </div>
-      <div className="stats">
         <div className="stat"><div className="stathead">RECORDED COLLECTIONS · ALL TIME</div><div className="statvalue">{money(Number(platformMetrics?.recorded_collections || 0))}</div><div className="trend">{Number(platformMetrics?.payment_record_count || 0)} payment records</div></div>
         <div className="stat"><div className="stathead">MONTHLY PLAN VALUE ESTIMATE</div><div className="statvalue">{money(Number(platformMetrics?.monthly_plan_value_estimate || 0))}</div><div className="trend">Active paid-plan price equivalent; not cash revenue</div></div>
         <div className="stat"><div className="stathead">WORKSPACES ENABLED</div><div className="statvalue">{Number(platformMetrics?.workspace_active || 0)}</div><div className="trend">{Number(platformMetrics?.workspace_suspended || 0)} suspended</div></div>
