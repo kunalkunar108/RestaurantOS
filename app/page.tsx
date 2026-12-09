@@ -307,7 +307,7 @@ export default function Home() {
     e.preventDefault(); if (!workspace) return;
     const name = customerName.trim();
     const phone = customerPhone.trim();
-    const normalized = phone.replace(/\\D/g, "");
+    const normalized = phone.replace(/\D/g, "");
     if (!name || normalized.length < 7) { setError("Enter a customer name and a valid phone number."); return; }
     setBusy(true); setError("");
     try {
