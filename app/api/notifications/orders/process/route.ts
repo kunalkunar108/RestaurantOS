@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@supabase/supabase-js";
 import {decryptCredential} from "@/lib/integrations/credential-vault";
-export const runtime="nodejs";export const dynamic="force-dynamic";export const maxDuration=60;
+export const runtime="nodejs";export const dynamic="force-dynamic";export const maxDuration=10;
 type Job={id:string;tenant_id:string;event_type:string;channel:string;payload:Record<string,any>;attempts:number};
 type Brevo={api_key:string;sender_email:string;sender_name:string};
 type Meta={access_token:string;phone_number_id:string;waba_id:string;template_name:string;template_language:string;graph_api_version:string};
@@ -29,11 +29,11 @@ async function sendWhatsApp(job:Job,keys:Meta){
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(String(data?.error?.message||"Meta API HTTP "+response.status).slice(0,500));
  return {status:"sent" as const,reference:String(data?.messages?.[0]?.id||"")};
 }
-export async function POST(request:NextRequest){
- const secret=process.env.NOTIFICATION_WORKER_SECRET;if(!secret||request.headers.get("authorization")!=="Bearer "+secret)return NextResponse.json({error:"Unauthorized"},{status:401});
+async function processRequest(request:NextRequest){
+ const secret=process.env.CRON_SECRET||process.env.NOTIFICATION_WORKER_SECRET;if(!secret||request.headers.get("authorization")!=="Bearer "+secret)return NextResponse.json({error:"Unauthorized"},{status:401});
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const service=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!service)return NextResponse.json({error:"Notification worker is not configured."},{status:503});
  const db=createClient(url,service,{auth:{autoRefreshToken:false,persistSession:false}});
- const {data:jobs,error}=await db.rpc("claim_order_notification_jobs",{p_limit:20});if(error)return NextResponse.json({error:"Could not claim guest notification jobs."},{status:500});
+ const {data:jobs,error}=await db.rpc("claim_order_notification_jobs",{p_limit:5});if(error)return NextResponse.json({error:"Could not claim guest notification jobs."},{status:500});
  const results:any[]=[];
  for(const job of (jobs||[]) as Job[]){
   try{
@@ -50,3 +50,6 @@ export async function POST(request:NextRequest){
  }
  return NextResponse.json({claimed:(jobs||[]).length,results});
 }
+
+export async function POST(request: NextRequest) { return processRequest(request); }
+export async function GET(request: NextRequest) { return processRequest(request); }
