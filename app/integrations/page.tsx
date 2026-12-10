@@ -14,6 +14,8 @@ export default function IntegrationsPage() {
   const [featureDenied,setFeatureDenied] = useState(false);
   const [razorpayKeys,setRazorpayKeys]=useState({key_id:"",key_secret:"",webhook_secret:""});
   const [razorpayStatus,setRazorpayStatus]=useState<any>(null);
+  const [brevoKeys,setBrevoKeys]=useState({api_key:"",sender_email:"",sender_name:""});
+  const [metaKeys,setMetaKeys]=useState({access_token:"",phone_number_id:"",waba_id:"",template_name:"restaurant_order_update",template_language:"en",graph_api_version:"v23.0"});
 
   useEffect(() => {
     let live = true;
@@ -49,6 +51,17 @@ export default function IntegrationsPage() {
     }catch(e:any){setMessage(e.message||"Could not save Razorpay credentials.");}finally{setBusy(false);}
   };
 
+  const saveProvider = async (provider:"brevo"|"meta_whatsapp") => {
+    if(!tenant)return;setBusy(true);setMessage("");
+    try{const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error("Sign in again to continue.");
+      const payload=provider==="brevo"?brevoKeys:metaKeys;
+      const response=await fetch("/api/integrations/credentials",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({tenant_id:tenant.id,provider,...payload})});
+      const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not save provider credentials.");
+      if(provider==="brevo")setBrevoKeys({api_key:"",sender_email:"",sender_name:""});else setMetaKeys(v=>({...v,access_token:""}));
+      setMessage(provider==="brevo"?"Brevo credentials encrypted and saved. Verify the sender address in Brevo before enabling email.":"Meta credentials encrypted and saved. Confirm the approved template matches the five body parameters before enabling WhatsApp.");
+    }catch(e:any){setMessage(e.message||"Could not save credentials.");}finally{setBusy(false);}
+  };
+
   const save = async () => {
     if(!config || !tenant || !["owner","manager"].includes(tenant.role))return;
     setBusy(true);setMessage("");
@@ -77,6 +90,17 @@ export default function IntegrationsPage() {
       <div style={s.fields}><label>Razorpay Key ID<input value={razorpayKeys.key_id} onChange={e=>setRazorpayKeys(v=>({...v,key_id:e.target.value}))} placeholder="rzp_test_…"/></label><label>Razorpay Key Secret<input type="password" autoComplete="new-password" value={razorpayKeys.key_secret} onChange={e=>setRazorpayKeys(v=>({...v,key_secret:e.target.value}))} placeholder="Secret key"/></label><label>Webhook Secret<input type="password" autoComplete="new-password" value={razorpayKeys.webhook_secret} onChange={e=>setRazorpayKeys(v=>({...v,webhook_secret:e.target.value}))} placeholder="Webhook signing secret"/></label></div>
       <button style={s.button} onClick={saveRazorpay} disabled={busy||!razorpayKeys.key_id||!razorpayKeys.key_secret||!razorpayKeys.webhook_secret||!["owner","manager"].includes(tenant?.role)}>Save encrypted Razorpay credentials</button>
       <p style={s.note}>Webhook endpoint: /api/payments/razorpay/webhook. Subscribe to payment.captured and payment.failed. Use test keys for sandbox validation before live activation.</p>
+    </section>
+    <section style={s.card}>
+      <div style={s.cardtop}><div><h2>Brevo guest email credentials</h2><p>Transactional guest order updates use this workspace’s own verified sender.</p></div></div>
+      <div style={s.fields}><label>Brevo API key<input type="password" autoComplete="new-password" value={brevoKeys.api_key} onChange={e=>setBrevoKeys(v=>({...v,api_key:e.target.value}))} placeholder="xkeysib-…"/></label><label>Verified sender email<input type="email" value={brevoKeys.sender_email} onChange={e=>setBrevoKeys(v=>({...v,sender_email:e.target.value}))} placeholder="orders@restaurant.com"/></label><label>Sender name<input value={brevoKeys.sender_name} onChange={e=>setBrevoKeys(v=>({...v,sender_name:e.target.value}))} placeholder="Restaurant name"/></label></div>
+      <button style={s.button} onClick={()=>void saveProvider("brevo")} disabled={busy||!brevoKeys.api_key||!brevoKeys.sender_email||!brevoKeys.sender_name||!["owner","manager"].includes(tenant?.role)}>Save encrypted Brevo credentials</button>
+    </section>
+    <section style={s.card}>
+      <div style={s.cardtop}><div><h2>Meta WhatsApp Cloud API credentials</h2><p>Guest order updates use the restaurant’s own WhatsApp Business account.</p></div></div>
+      <div style={s.fields}><label>Permanent access token<input type="password" autoComplete="new-password" value={metaKeys.access_token} onChange={e=>setMetaKeys(v=>({...v,access_token:e.target.value}))} placeholder="Meta access token"/></label><label>Phone number ID<input value={metaKeys.phone_number_id} onChange={e=>setMetaKeys(v=>({...v,phone_number_id:e.target.value}))} placeholder="WhatsApp phone number ID"/></label><label>WhatsApp Business Account ID<input value={metaKeys.waba_id} onChange={e=>setMetaKeys(v=>({...v,waba_id:e.target.value}))} placeholder="WABA ID"/></label><label>Approved message template<input value={metaKeys.template_name} onChange={e=>setMetaKeys(v=>({...v,template_name:e.target.value}))} placeholder="restaurant_order_update"/></label><label>Template language code<input value={metaKeys.template_language} onChange={e=>setMetaKeys(v=>({...v,template_language:e.target.value}))} placeholder="en"/></label><label>Graph API version<input value={metaKeys.graph_api_version} onChange={e=>setMetaKeys(v=>({...v,graph_api_version:e.target.value}))} placeholder="v23.0"/></label></div>
+      <button style={s.button} onClick={()=>void saveProvider("meta_whatsapp")} disabled={busy||!metaKeys.access_token||!metaKeys.phone_number_id||!metaKeys.waba_id||!metaKeys.template_name||!["owner","manager"].includes(tenant?.role)}>Save encrypted WhatsApp credentials</button>
+      <p style={s.note}>The approved template must contain five body placeholders in this order: guest name, restaurant name, order number, order status, order total.</p>
     </section>
     {channels.map(c => <section key={c.id} style={s.card}>
       <div style={s.cardtop}><div><h2>{c.title}</h2><p>Planned provider: <b>{c.provider}</b></p></div><span style={s.badge}>{c.info?.configured ? "Credentials detected" : "Not connected"}</span></div>
