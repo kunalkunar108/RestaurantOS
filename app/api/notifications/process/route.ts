@@ -14,7 +14,7 @@ type Job = {
 };
 
 function maskPhone(value: string) {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/\D/g, "");
   return digits.length < 4 ? "****" : `${"*".repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`;
 }
 
@@ -30,7 +30,7 @@ function eventLabel(event: string) {
 }
 
 async function sendWhatsApp(job: Job) {
-  const phone = String(job.payload.guest_phone || "").replace(/[^\\d]/g, "");
+  const phone = String(job.payload.guest_phone || "").replace(/[^\d]/g, "");
   if (!phone) return { status: "skipped" as const, reason: "Customer phone number is missing." };
   const token = process.env.META_WHATSAPP_TOKEN;
   const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
