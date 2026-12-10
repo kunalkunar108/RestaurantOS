@@ -19,8 +19,8 @@ RestaurantOS now includes tenant-isolated provider configuration and delivery co
 - Order creation and status transitions enqueue per-channel outbox jobs. Jobs are claimed with row locks, retry with backoff, and are processed by the scheduled worker.
 - Each restaurant stores its own Brevo or Meta credentials encrypted in the tenant credential vault; the worker does not send using one CURAKART settlement or sender account on behalf of unrelated restaurants.
 - Brevo credentials: API key, verified sender email and sender name.
-- Meta credentials: permanent access token, phone number ID, WABA ID, approved template name/language and Graph API version. The template must have five body parameters in this order: guest name, restaurant name, order number, order status, order total.
-- WhatsApp delivery is skipped unless the guest explicitly opts in. Only approved transactional templates should be used.
+- Meta credentials: permanent access token, phone number ID, WABA ID, approved order template name, approved reservation template name/language and Graph API version. The order template has five body parameters: guest name, restaurant name, order number, order status, order total. The reservation template has five body parameters: guest name, restaurant name, reservation event, localized reservation date/time, party size.
+- WhatsApp order and reservation delivery is skipped unless the guest explicitly opts in. Only approved transactional templates should be used.
 - Reservation requests and status transitions also use the tenant's encrypted Meta credentials and require explicit guest WhatsApp opt-in. Reservation and order notifications have separate approved template names.
 
 ## Required server environment
