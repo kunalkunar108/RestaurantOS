@@ -57,7 +57,7 @@ No secret values are included in this document. Add them only through Vercel's e
 
 ## Deployment and testing status
 
-- A previous Vercel production deployment for commit 166587f reached READY. Later deployments failed because Vercel Hobby rejected five-minute cron schedules. vercel.json has been corrected to keep only the daily subscription reminder, but a new READY deployment for the corrected configuration has not yet been verified.
+- A previous Vercel production deployment for commit 166587f reached READY. Later deployments first failed because Vercel Hobby rejected five-minute cron schedules; vercel.json has been corrected to keep only the daily subscription reminder. A subsequent deployment request was blocked by Vercel's free daily deployment quota (HTTP 402; retry-after 24 hours). Do not retry until the quota window resets or the user changes the Vercel plan. A READY deployment for the corrected configuration is still unverified.
 - GitHub CI production type-check/build passed on the completed code commit before the final docs/cron-only changes; verify the latest workflow run before release.
 - A read-only Supabase SQL smoke test passed for RLS coverage, service-role-only credential/payment tables, fixed-search-path security-definer functions, restrictive subscription policies, guest notification triggers and payment idempotency indexes.
 - A rolled-back SQL test confirmed that a commercial plan missing a feature key denies that feature.
