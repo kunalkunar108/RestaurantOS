@@ -18,7 +18,7 @@ export async function POST(request:NextRequest){
    const paid=Number(entity.amount)/100;if(Math.abs(paid-Number(tx.amount))>0.009||String(entity.currency)!==tx.currency_code)return NextResponse.json({error:"Captured amount or currency does not match."},{status:409});
    if(tx.status!=="paid"){
     const {error}=await db.from("payments").insert({tenant_id:tx.tenant_id,order_id:tx.order_id,method:"razorpay",amount:paid,reference:String(entity.id),status:"recorded",recorded_by:null});
-    if(error&& !String(error.message).toLowerCase().includes("duplicate"))throw error;
+    if(error&&error.code!=="23505")throw error;
     await db.from("payment_gateway_transactions").update({gateway_payment_id:String(entity.id),status:"paid",updated_at:new Date().toISOString()}).eq("id",tx.id);
    }
   }else if(event.event==="payment.failed"&&tx.status==="created"){
