@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-type MetaCredentials = { access_token:string; phone_number_id:string; waba_id:string; template_name:string; template_language:string; graph_api_version:string };
+type MetaCredentials = { access_token:string; phone_number_id:string; waba_id:string; template_name:string; reservation_template_name:string; template_language:string; graph_api_version:string };
 
 type Job = {
   id: string;
@@ -56,7 +56,7 @@ async function sendWhatsApp(job: Job, keys: MetaCredentials) {
       to: phone,
       type: "template",
       template: {
-        name: template,
+        name: keys.reservation_template_name || template,
         language: { code: keys.template_language || "en" },
         components: [{
           type: "body",
