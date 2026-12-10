@@ -12,7 +12,7 @@ This checklist separates code readiness from external credentials and operationa
 - Read-only enforcement for direct authenticated writes when a workspace subscription is missing, pending, suspended, cancelled or expired.
 - Subscription reminder outbox, retry queue and Brevo worker.
 - Reservation notification outbox and Meta WhatsApp worker using tenant-encrypted credentials and explicit guest opt-in.
-- Guest order email and WhatsApp outbox, explicit WhatsApp opt-in, tenant-encrypted provider credentials, retry worker and scheduled processing.
+- Guest order email and WhatsApp outbox, explicit WhatsApp opt-in, tenant-encrypted provider credentials and retry worker. Guest workers are implemented but need an external scheduler or Vercel Pro; Vercel Hobby cannot run the required five-minute schedule.
 - Tenant-specific Razorpay checkout, AES-256-GCM credential vault, checkout signature verification, webhook reconciliation and idempotent payment ledger.
 - Server-side role-checked branch reports with database aggregation.
 - Manual subscription payment recording; no automatic recurring charge or automatic subscription extension.
@@ -30,7 +30,7 @@ This checklist separates code readiness from external credentials and operationa
 8. Each restaurant must configure its own Razorpay merchant account, test keys and webhook URL. Enable online payments only after sandbox capture and webhook reconciliation are verified; never route unrelated restaurants through one CURAKART settlement account.
 9. Each restaurant must configure its own Brevo and/or Meta account, verify its sender/template and confirm guest-consent workflows.
 10. Configure final Basic/Standard/Premium pricing and commercial terms. Draft templates currently have no prices and remain inactive.
-11. Confirm the Vercel plan supports the configured cron schedule and the five-minute guest-notification jobs. The source contains a daily 09:00 Asia/Kolkata subscription reminder schedule, but actual cron execution is not verified.
+11. Configure an external scheduler to call /api/notifications/process and /api/notifications/orders/process every five minutes with the CRON_SECRET authorization header, or upgrade Vercel to Pro. The current Hobby plan supports only the daily 09:00 Asia/Kolkata subscription reminder cron.
 12. Enable leaked-password protection in Supabase Auth settings.
 13. Create an encrypted database backup, store it outside the public GitHub repository, and complete a restore drill to a fresh database.
 14. Complete end-to-end tests with separate restaurant tenants and roles, including subscription expiry, feature restrictions, usage limits, reservation capacity, QR orders, inventory rollback, print workflows and notification retries.
@@ -61,4 +61,5 @@ No secret values are included in this document. Add them only through Vercel's e
 - A Vercel production deployment for commit `166587f` reached READY.
 - The later database policy hardening migration is applied and committed; its latest CI run was still in progress at the last check.
 - A read-only Supabase SQL smoke test passed for RLS coverage, service-role-only credential/payment tables, fixed-search-path security-definer functions, restrictive subscription policies, notification triggers and payment idempotency indexes.
+- Vercel Hobby deployment initially rejected the five-minute schedules; vercel.json now contains only the supported daily subscription reminder. Guest queue workers are not scheduled yet.
 - CI/build checks are not end-to-end tests. No full end-to-end functional test, provider sandbox acceptance, encrypted backup or restore drill has been completed.
