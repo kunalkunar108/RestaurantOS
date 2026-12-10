@@ -37,5 +37,11 @@ begin
    or not exists(select 1 from pg_indexes where schemaname='public' and indexname='payments_razorpay_reference_unique') then
    raise exception 'FAIL: payment idempotency indexes are missing.';
  end if;
+ if position('extensions.digest' in pg_get_functiondef('public.place_public_order(text,text,text,text,jsonb,text,uuid)'::regprocedure))=0 then
+  raise exception 'FAIL: QR order phone hashing does not use the installed pgcrypto schema.';
+ end if;
+ if position('branch_reservation_hours' in pg_get_functiondef('public.create_public_reservation(text,text,text,text,integer,timestamptz,integer,text)'::regprocedure))=0 then
+  raise exception 'FAIL: public reservation RPC does not enforce branch reservation hours.';
+ end if;
  raise notice 'PASS: RestaurantOS RLS, service-role vault grants, fixed-search-path RPCs, restrictive subscription policies, guest notification triggers and payment idempotency indexes.';
 end $$;
