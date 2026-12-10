@@ -26,6 +26,13 @@ try {
   foreach ($file in $required) {
     if (-not (Test-Path (Join-Path $workDir $file))) { throw "Backup is incomplete: missing $file" }
   }
+  $manifestPath = Join-Path $workDir "manifest.json"
+  if (-not (Test-Path $manifestPath)) { throw "Backup manifest is missing." }
+  $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+  if ($manifest.project_ref -ne "pltqqaiuudlltbxdzaew") { throw "Backup manifest project reference does not match this RestaurantOS source project." }
+  $publicTableCount = psql --no-psqlrc --tuples-only --set=ON_ERROR_STOP=1 --dbname "$TargetDatabaseUrl" --command "select count(*) from pg_tables where schemaname = 'public' and tablename <> 'spatial_ref_sys';"
+  if ($LASTEXITCODE -ne 0) { throw "Could not inspect target database before restore." }
+  if ([int]$publicTableCount.Trim() -gt 0) { throw "Target database public schema is not empty. Use a fresh empty Supabase project." }
 
   Write-Warning "This restores into the target database and can overwrite/conflict with existing objects. Use a fresh empty Supabase project."
   $confirm = Read-Host "Type RESTORE to continue against the target project"
