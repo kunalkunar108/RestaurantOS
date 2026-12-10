@@ -33,7 +33,7 @@ export default function IntegrationsPage() {
       if(rowError){setMessage(rowError.message);setBusy(false);return;}
       setConfig(row || {tenant_id:data.tenant_id,payments_enabled:false,email_enabled:false,whatsapp_enabled:false,email_sender_name:"",email_sender_address:"",whatsapp_display_number:""});
       const {data:{session}}=await supabase.auth.getSession();
-      if(session?.access_token){const rp=await fetch("/api/integrations/razorpay/config?tenant_id="+encodeURIComponent(data.tenant_id),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(rp.ok)setRazorpayStatus(await rp.json());}
+      if(session?.access_token){const rp=await fetch("/api/integrations/razorpay/config?tenant_id="+encodeURIComponent(data.tenant_id),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(rp.ok)setRazorpayStatus(await rp.json());const providers=await fetch("/api/integrations/credentials?tenant_id="+encodeURIComponent(data.tenant_id),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(providers.ok){const ready=await providers.json();setStatus((old:any)=>({...old,email:{...old?.email,...ready.email},whatsapp:{...old?.whatsapp,...ready.whatsapp}}));}}
       const response = await fetch("/api/integrations/status",{cache:"no-store"});
       if(response.ok)setStatus(await response.json());
       setBusy(false);
@@ -75,7 +75,7 @@ export default function IntegrationsPage() {
   if(!config)return <main style={s.page}><a href="/">← Back to RestaurantOS</a><h1>Integrations</h1><p>{message}</p></main>;
 
   const channels = [
-    {id:"payment",title:"Online payments",provider:"Razorpay",enabled:"payments_enabled",info:status?.payment,required:"RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET"},
+    {id:"payment",title:"Online payments",provider:"Razorpay",enabled:"payments_enabled",info:{configured:!!razorpayStatus?.configured,missing:razorpayStatus?.configured?[]:["Per-workspace Razorpay credentials"]},required:"RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET"},
     {id:"email",title:"Email notifications",provider:"Brevo",enabled:"email_enabled",info:status?.email,required:"BREVO_API_KEY, BREVO_SENDER_EMAIL"},
     {id:"whatsapp",title:"WhatsApp notifications",provider:"Meta WhatsApp Cloud API",enabled:"whatsapp_enabled",info:status?.whatsapp,required:"META_WHATSAPP_TOKEN, META_PHONE_NUMBER_ID, META_WABA_ID, META_VERIFY_TOKEN, META_APP_SECRET"}
   ];
