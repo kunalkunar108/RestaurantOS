@@ -3,6 +3,14 @@
     {
       "path": "/api/platform/subscription-notifications",
       "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/notifications/process",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/notifications/orders/process",
+      "schedule": "*/5 * * * *"
     }
   ]
 }
