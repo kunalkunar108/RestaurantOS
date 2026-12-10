@@ -12,6 +12,8 @@ export default function IntegrationsPage() {
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(true);
   const [featureDenied,setFeatureDenied] = useState(false);
+  const [razorpayKeys,setRazorpayKeys]=useState({key_id:"",key_secret:"",webhook_secret:""});
+  const [razorpayStatus,setRazorpayStatus]=useState<any>(null);
 
   useEffect(() => {
     let live = true;
@@ -28,12 +30,24 @@ export default function IntegrationsPage() {
       const {data:row,error:rowError} = await supabase.from("tenant_integrations").select("*").eq("tenant_id",data.tenant_id).maybeSingle();
       if(rowError){setMessage(rowError.message);setBusy(false);return;}
       setConfig(row || {tenant_id:data.tenant_id,payments_enabled:false,email_enabled:false,whatsapp_enabled:false,email_sender_name:"",email_sender_address:"",whatsapp_display_number:""});
+      const {data:{session}}=await supabase.auth.getSession();
+      if(session?.access_token){const rp=await fetch("/api/integrations/razorpay/config?tenant_id="+encodeURIComponent(data.tenant_id),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(rp.ok)setRazorpayStatus(await rp.json());}
       const response = await fetch("/api/integrations/status",{cache:"no-store"});
       if(response.ok)setStatus(await response.json());
       setBusy(false);
     })();
     return () => {live=false;};
   },[]);
+
+  const saveRazorpay = async () => {
+    if(!tenant||!razorpayKeys.key_id||!razorpayKeys.key_secret||!razorpayKeys.webhook_secret)return;
+    setBusy(true);setMessage("");
+    try{const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error("Sign in again to continue.");
+      const response=await fetch("/api/integrations/razorpay/config",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({tenant_id:tenant.id,...razorpayKeys})});
+      const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not save Razorpay credentials.");
+      setRazorpayStatus(result);setRazorpayKeys({key_id:"",key_secret:"",webhook_secret:""});setMessage("Razorpay credentials encrypted and saved for this workspace. Configure the webhook URL in Razorpay before enabling payments.");
+    }catch(e:any){setMessage(e.message||"Could not save Razorpay credentials.");}finally{setBusy(false);}
+  };
 
   const save = async () => {
     if(!config || !tenant || !["owner","manager"].includes(tenant.role))return;
@@ -57,6 +71,13 @@ export default function IntegrationsPage() {
     <a href="/" style={s.back}>← Back to RestaurantOS</a>
     <header style={s.header}><div><small style={s.kicker}>WORKSPACE SETTINGS · {tenant?.name}</small><h1>Integrations</h1><p>Prepare the connections now. Add provider accounts and credentials later.</p></div><span style={s.tag}>Readiness only</span></header>
     <div style={s.warning}>No payment, email or WhatsApp account is connected. Nothing will be charged or sent from this screen.</div>
+    <section style={s.card}>
+      <div style={s.cardtop}><div><h2>Razorpay account credentials</h2><p>Each restaurant connects its own Razorpay merchant account and settlement bank account.</p></div><span style={s.badge}>{razorpayStatus?.configured?("Saved · "+razorpayStatus.mode):"Not configured"}</span></div>
+      {razorpayStatus?.configured&&<p style={s.missing}>Saved key: {razorpayStatus.key_id_hint}. Secret values are never displayed again.</p>}
+      <div style={s.fields}><label>Razorpay Key ID<input value={razorpayKeys.key_id} onChange={e=>setRazorpayKeys(v=>({...v,key_id:e.target.value}))} placeholder="rzp_test_…"/></label><label>Razorpay Key Secret<input type="password" autoComplete="new-password" value={razorpayKeys.key_secret} onChange={e=>setRazorpayKeys(v=>({...v,key_secret:e.target.value}))} placeholder="Secret key"/></label><label>Webhook Secret<input type="password" autoComplete="new-password" value={razorpayKeys.webhook_secret} onChange={e=>setRazorpayKeys(v=>({...v,webhook_secret:e.target.value}))} placeholder="Webhook signing secret"/></label></div>
+      <button style={s.button} onClick={saveRazorpay} disabled={busy||!razorpayKeys.key_id||!razorpayKeys.key_secret||!razorpayKeys.webhook_secret||!["owner","manager"].includes(tenant?.role)}>Save encrypted Razorpay credentials</button>
+      <p style={s.note}>Webhook endpoint: /api/payments/razorpay/webhook. Subscribe to payment.captured and payment.failed. Use test keys for sandbox validation before live activation.</p>
+    </section>
     {channels.map(c => <section key={c.id} style={s.card}>
       <div style={s.cardtop}><div><h2>{c.title}</h2><p>Planned provider: <b>{c.provider}</b></p></div><span style={s.badge}>{c.info?.configured ? "Credentials detected" : "Not connected"}</span></div>
       <label style={s.check}><input type="checkbox" checked={!!config[c.enabled]} disabled={!c.info?.configured || !["owner","manager"].includes(tenant?.role)} onChange={e=>setConfig((v:any)=>({...v,[c.enabled]:e.target.checked}))}/> Enable after credentials are added and provider verification is complete</label>
@@ -66,7 +87,7 @@ export default function IntegrationsPage() {
     </section>)}
     <button style={s.button} onClick={save} disabled={busy || !["owner","manager"].includes(tenant?.role)}>{busy?"Saving…":"Save preferences"}</button>
     {message && <p style={s.message}>{message}</p>}
-    <p style={s.note}>Secrets must be added later in Vercel Environment Variables. Never paste API keys into this page or store them in the tenant database. Environment-variable presence is not proof of a working integration; sandbox and webhook verification will still be required.</p>
+    <p style={s.note}>Razorpay credentials are encrypted using AES-256-GCM with a server-only INTEGRATION_ENCRYPTION_KEY. Never paste Brevo or Meta API keys into this page or store them in plaintext. Environment-variable presence is not proof of a working integration; sandbox and webhook verification will still be required.</p>
   </div></main>;
 }
 
