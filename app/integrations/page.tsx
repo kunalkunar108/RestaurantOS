@@ -16,6 +16,7 @@ export default function IntegrationsPage() {
   const [razorpayStatus,setRazorpayStatus]=useState<any>(null);
   const [brevoKeys,setBrevoKeys]=useState({api_key:"",sender_email:"",sender_name:""});
   const [metaKeys,setMetaKeys]=useState({access_token:"",phone_number_id:"",waba_id:"",template_name:"restaurant_order_update",reservation_template_name:"restaurant_reservation_update",template_language:"en",graph_api_version:"v23.0"});
+  const [deliveryLogs,setDeliveryLogs]=useState<any[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -32,6 +33,7 @@ export default function IntegrationsPage() {
       const {data:row,error:rowError} = await supabase.from("tenant_integrations").select("*").eq("tenant_id",data.tenant_id).maybeSingle();
       if(rowError){setMessage(rowError.message);setBusy(false);return;}
       setConfig(row || {tenant_id:data.tenant_id,payments_enabled:false,email_enabled:false,whatsapp_enabled:false,email_sender_name:"",email_sender_address:"",whatsapp_display_number:""});
+      const {data:logs}=await supabase.from("integration_delivery_logs").select("created_at,channel,event_type,recipient_masked,provider,status,error_code").eq("tenant_id",data.tenant_id).order("created_at",{ascending:false}).limit(30);if(live)setDeliveryLogs(logs||[]);
       const {data:{session}}=await supabase.auth.getSession();
       if(session?.access_token){const rp=await fetch("/api/integrations/razorpay/config?tenant_id="+encodeURIComponent(data.tenant_id),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(rp.ok)setRazorpayStatus(await rp.json());const providers=await fetch("/api/integrations/credentials?tenant_id="+encodeURIComponent(data.tenant_id),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(providers.ok){const ready=await providers.json();setStatus((old:any)=>({...old,email:{...old?.email,...ready.email},whatsapp:{...old?.whatsapp,...ready.whatsapp}}));}}
       const response = await fetch("/api/integrations/status",{cache:"no-store"});
@@ -109,6 +111,13 @@ export default function IntegrationsPage() {
       {c.id==="email" && <div style={s.fields}><label>Sender name<input value={config.email_sender_name||""} onChange={e=>setConfig((v:any)=>({...v,email_sender_name:e.target.value}))} placeholder="Restaurant name"/></label><label>Sender email<input type="email" value={config.email_sender_address||""} onChange={e=>setConfig((v:any)=>({...v,email_sender_address:e.target.value}))} placeholder="orders@restaurant.com"/></label></div>}
       {c.id==="whatsapp" && <div style={s.fields}><label>WhatsApp business number<input value={config.whatsapp_display_number||""} onChange={e=>setConfig((v:any)=>({...v,whatsapp_display_number:e.target.value}))} placeholder="+91…"/></label></div>}
     </section>)}
+    <section style={s.card}>
+      <div style={s.cardtop}><div><h2>Recent delivery activity</h2><p>Latest 30 guest and reservation notification outcomes. Recipients are masked.</p></div></div>
+      <div style={{overflowX:"auto"}}><table style={{width:"100%",fontSize:12,borderCollapse:"collapse"}}><thead><tr><th align="left">TIME</th><th align="left">CHANNEL</th><th align="left">EVENT</th><th align="left">RECIPIENT</th><th align="left">STATUS</th><th align="left">DETAIL</th></tr></thead><tbody>
+      {deliveryLogs.map((log,i)=><tr key={i}><td>{new Date(log.created_at).toLocaleString()}</td><td>{log.channel}</td><td>{log.event_type}</td><td>{log.recipient_masked||"—"}</td><td>{log.status}</td><td>{log.error_code||"—"}</td></tr>)}
+      {!deliveryLogs.length&&<tr><td colSpan={6} style={{padding:12,color:"#718078"}}>No notification attempts recorded yet.</td></tr>}
+      </tbody></table></div>
+    </section>
     <button style={s.button} onClick={save} disabled={busy || !["owner","manager"].includes(tenant?.role)}>{busy?"Saving…":"Save preferences"}</button>
     {message && <p style={s.message}>{message}</p>}
     <p style={s.note}>Razorpay credentials are encrypted using AES-256-GCM with a server-only INTEGRATION_ENCRYPTION_KEY. Never paste Brevo or Meta API keys into this page or store them in plaintext. Environment-variable presence is not proof of a working integration; sandbox and webhook verification will still be required.</p>
