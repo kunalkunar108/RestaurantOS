@@ -61,6 +61,8 @@ No secret values are included in this document. Add them only through Vercel's e
 - GitHub CI production type-check/build passed on the completed code commit before the final docs/cron-only changes; verify the latest workflow run before release.
 - A read-only Supabase SQL smoke test passed for RLS coverage, service-role-only credential/payment tables, fixed-search-path security-definer functions, restrictive subscription policies, guest notification triggers and payment idempotency indexes.
 - A rolled-back SQL test confirmed that a commercial plan missing a feature key denies that feature.
+- Database-level functional checks passed for public QR menu/reservation read RPCs, QR order creation/outbox/guest email propagation, and reservation creation/outbox/WhatsApp opt-in. Test transactions were rolled back; no test orders or reservations were retained.
+- Those checks found and fixed a QR phone-hash pgcrypto schema reference and direct reservation RPC branch-hours validation gap.
 - Supabase reports zero critical security findings. Remaining warnings are intentional public/authenticated SECURITY DEFINER RPCs (all have fixed search_path and input/role checks) and leaked-password protection disabled in Supabase Auth.
 - Guest queue workers are implemented but not scheduled yet; use an external five-minute scheduler or Vercel Pro.
 - Full browser E2E, provider sandbox acceptance, encrypted backup creation and restore drill have not been completed. See docs/functional-test-plan.md.
