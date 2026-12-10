@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { decryptCredential } from "@/lib/integrations/credential-vault";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+
+type MetaCredentials = { access_token:string; phone_number_id:string; waba_id:string; template_name:string; template_language:string; graph_api_version:string };
 
 type Job = {
   id: string;
@@ -29,16 +32,13 @@ function eventLabel(event: string) {
   return labels[event] || "updated";
 }
 
-async function sendWhatsApp(job: Job) {
+async function sendWhatsApp(job: Job, keys: MetaCredentials) {
   const phone = String(job.payload.guest_phone || "").replace(/[^\d]/g, "");
   if (!phone) return { status: "skipped" as const, reason: "Customer phone number is missing." };
-  const token = process.env.META_WHATSAPP_TOKEN;
-  const phoneNumberId = process.env.META_PHONE_NUMBER_ID;
-  const template = process.env.META_WHATSAPP_TEMPLATE_NAME;
-  const version = process.env.META_GRAPH_API_VERSION;
-  if (!token || !phoneNumberId || !template || !version) {
-    return { status: "skipped" as const, reason: "WhatsApp credentials, API version or approved template are not configured." };
-  }
+  const token = keys.access_token;
+  const phoneNumberId = keys.phone_number_id;
+  const template = keys.template_name;
+  const version = keys.graph_api_version;
 
   const reservationDate = new Date(String(job.payload.reservation_at || ""));
   const timezone = String(job.payload.timezone || "Asia/Kolkata");
@@ -56,7 +56,7 @@ async function sendWhatsApp(job: Job) {
       type: "template",
       template: {
         name: template,
-        language: { code: process.env.META_WHATSAPP_TEMPLATE_LANGUAGE || "en" },
+        language: { code: keys.template_language || "en" },
         components: [{
           type: "body",
           parameters: [
@@ -117,7 +117,11 @@ async function processRequest(request: NextRequest) {
         continue;
       }
 
-      const delivery = await sendWhatsApp(job);
+      const {data:credential,error:credentialError}=await supabase.from("tenant_provider_credentials").select("ciphertext,iv,auth_tag").eq("tenant_id",job.tenant_id).eq("provider","meta_whatsapp").maybeSingle();
+      if(credentialError)throw new Error("Could not load encrypted WhatsApp credentials.");
+      if(!credential){await supabase.rpc("finish_reservation_notification_job",{p_job_id:job.id,p_status:"skipped",p_error:"This workspace has not configured its own WhatsApp Business account.",p_channel:"whatsapp"});results.push({id:job.id,status:"skipped"});continue;}
+      const keys=decryptCredential<MetaCredentials>(credential);
+      const delivery = await sendWhatsApp(job,keys);
       await supabase.rpc("finish_reservation_notification_job", {
         p_job_id: job.id,
         p_status: delivery.status,
