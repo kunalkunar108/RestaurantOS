@@ -17,6 +17,7 @@ async function sendEmail(job:Job,keys:Brevo){
  return {status:"sent" as const,reference:String(data?.messageId||"")};
 }
 async function sendWhatsApp(job:Job,keys:Meta){
+ if(job.payload.whatsapp_opt_in!==true)return {status:"skipped" as const,reason:"Guest did not opt in to WhatsApp updates."};
  let phone=String(job.payload.guest_phone||"").replace(/[^\d]/g,"");if(!phone)return {status:"skipped" as const,reason:"Guest phone number was not provided."};
  if(String(job.payload.guest_phone||"").trim().startsWith("+"))phone="+"+phone;
  const response=await fetch("https://graph.facebook.com/"+keys.graph_api_version+"/"+keys.phone_number_id+"/messages",{method:"POST",headers:{Authorization:"Bearer "+keys.access_token,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",recipient_type:"individual",to:phone,type:"template",template:{name:keys.template_name,language:{code:keys.template_language||"en"},components:[{type:"body",parameters:[
