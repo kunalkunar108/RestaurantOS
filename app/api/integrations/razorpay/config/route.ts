@@ -9,6 +9,7 @@ export async function GET(request:NextRequest){
   const db=admin();const user=await actor(request,db);const tenantId=request.nextUrl.searchParams.get("tenant_id")||"";
   const {data:member}=await db.from("tenant_memberships").select("role").eq("tenant_id",tenantId).eq("user_id",user.id).eq("is_active",true).maybeSingle();
   if(!member||!["owner","manager"].includes(member.role))return NextResponse.json({error:"Not allowed."},{status:403});
+  const feature=await db.rpc("tenant_feature_enabled",{p_tenant_id:tenantId,p_feature_key:"integrations"});if(feature.error||feature.data!==true)return NextResponse.json({error:"Integrations are not included in the current plan."},{status:403});
   const {data}=await db.from("tenant_provider_credentials").select("ciphertext,iv,auth_tag").eq("tenant_id",tenantId).eq("provider","razorpay").maybeSingle();
   if(!data)return NextResponse.json({configured:false});
   const {decryptCredential}=await import("@/lib/integrations/credential-vault");
@@ -23,6 +24,7 @@ export async function POST(request:NextRequest){
   if(!tenantId||!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(keyId)||keySecret.length<8||webhookSecret.length<8)return NextResponse.json({error:"Enter a valid Razorpay key ID, key secret and webhook secret."},{status:400});
   const {data:member}=await db.from("tenant_memberships").select("role").eq("tenant_id",tenantId).eq("user_id",user.id).eq("is_active",true).maybeSingle();
   if(!member||!["owner","manager"].includes(member.role))return NextResponse.json({error:"Only workspace owners and managers can configure payment credentials."},{status:403});
+  const feature=await db.rpc("tenant_feature_enabled",{p_tenant_id:tenantId,p_feature_key:"integrations"});if(feature.error||feature.data!==true)return NextResponse.json({error:"Integrations are not included in the current plan."},{status:403});
   const encrypted=encryptCredential({key_id:keyId,key_secret:keySecret,webhook_secret:webhookSecret});
   const {error}=await db.from("tenant_provider_credentials").upsert({tenant_id:tenantId,provider:"razorpay",...encrypted,updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:"tenant_id,provider"});
   if(error)throw error;
