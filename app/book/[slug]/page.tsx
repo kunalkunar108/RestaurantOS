@@ -32,6 +32,7 @@ export default function PublicBookingPage(){
  const [success,setSuccess]=useState(false);
  const [name,setName]=useState("");
  const [phone,setPhone]=useState("");
+ const [whatsappOptIn,setWhatsappOptIn]=useState(false);
  const [party,setParty]=useState("2");
  const [date,setDate]=useState(localDate());
  const [time,setTime]=useState("");
@@ -76,10 +77,10 @@ export default function PublicBookingPage(){
   if(requestedAt.getTime()>Date.now()+60*24*60*60000){setError("Bookings are limited to the next 60 days.");return;}
   setSubmitting(true);
   try{
-   const {data,error}=await supabase.rpc("create_public_reservation",{
+   const {data,error}=await supabase.rpc("create_public_reservation_with_consent",{
     p_tenant_slug:slug,p_branch_slug:info.branch.slug,p_customer_name:name.trim(),
     p_customer_phone:phone.trim(),p_party_size:Number(party),p_reservation_at:requestedAt.toISOString(),
-    p_duration_minutes:Number(duration),p_notes:notes.trim()||null
+    p_duration_minutes:Number(duration),p_notes:notes.trim()||null,p_whatsapp_opt_in:whatsappOptIn
    });
    if(error)throw error;
    if(!data?.reservation_id)throw new Error("The booking request could not be confirmed. Please try again.");
@@ -98,7 +99,7 @@ export default function PublicBookingPage(){
   <section style={s.card}><h2>Request a table</h2><p style={s.small}>Share your details and preferred time. The restaurant will review and confirm your booking.</p>
    <form onSubmit={submit} style={s.form}>
     <label>Full name<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/></label>
-    <label>Mobile number<input required type="tel" inputMode="tel" minLength={8} maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+91 98765 43210"/></label>
+    <label>Mobile number<input required type="tel" inputMode="tel" minLength={8} maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+91 98765 43210"/></label><label style={{display:"flex",alignItems:"center",gap:9,fontSize:12}}><input type="checkbox" checked={whatsappOptIn} onChange={e=>setWhatsappOptIn(e.target.checked)}/> I agree to receive transactional WhatsApp updates about this reservation.</label>
     <div style={s.grid}><label>Number of guests<input required type="number" min="1" max={Math.max(1,info.total_capacity)} value={party} onChange={e=>setParty(e.target.value)}/></label><label>Duration<select value={duration} onChange={e=>setDuration(e.target.value)}><option value="60">1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label></div>
     <div style={s.grid}><label>Preferred date<input required type="date" min={minDate} max={maxDate} value={date} onChange={e=>setDate(e.target.value)}/></label><label>Available time<select required value={time} disabled={slotsLoading||slots.length===0} onChange={e=>setTime(e.target.value)}><option value="">{slotsLoading?"Checking availability…":slots.length?"Select a time":"No available slots"}</option>{slots.map(slot=><option key={slot.time} value={slot.time}>{new Date(zonedDateTimeToIso(date,slot.time,info.timezone||"Asia/Kolkata")).toLocaleTimeString([],{timeZone:info.timezone||"Asia/Kolkata",hour:"numeric",minute:"2-digit"})}</option>)}</select></label></div><p style={s.small}>{slotsLoading?"Checking live availability…":slots.length?slots.length+" available time slots for this date.": "No available reservation times for this date and guest count. Try another date or party size."}</p>
     <label>Special requests (optional)<textarea rows={3} maxLength={500} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Birthday, seating preferences, accessibility needs…"/></label>
