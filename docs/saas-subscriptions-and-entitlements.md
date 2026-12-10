@@ -119,3 +119,10 @@ Feature matrix: Basic includes QR ordering, reservations and reports; Standard a
 - Configure Meta WhatsApp credentials and an approved message template before guest WhatsApp delivery.
 - Configure Razorpay credentials and webhook settings only if online guest payments are enabled. Manual subscription payment recording remains supported; no automatic subscription charge or extension is performed.
 - Create an encrypted database backup and complete a restore drill before production launch.
+
+
+## Subscription-wide write enforcement
+
+A subsequent hardening migration adds restrictive RLS policies for INSERT, UPDATE and DELETE across all 17 tenant-owned operational tables. The policies use an active-membership check plus the current subscription state. Workspaces with no subscription, pending activation, suspension, cancellation, or expiry become read-only for direct authenticated REST writes; existing records remain available for permitted history and reporting reads. Platform provisioning and service-role workers continue to operate through their narrowly scoped privileged paths.
+
+The Supabase security issue scan reported zero critical security findings after these migrations. The remaining warning-level findings include intentionally public SECURITY DEFINER RPCs used by QR ordering and public booking, plus the project-level leaked-password-protection setting, which must be enabled in Supabase Auth configuration.
