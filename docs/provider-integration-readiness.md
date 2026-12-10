@@ -16,7 +16,7 @@ RestaurantOS now includes tenant-isolated provider configuration and delivery co
 ## Guest email and WhatsApp
 
 - QR checkout optionally captures guest email and requires a separate explicit checkbox before WhatsApp order updates.
-- Order creation and status transitions enqueue per-channel outbox jobs. Jobs are claimed with row locks, retry with backoff, and are processed by the scheduled worker.
+- Order creation and status transitions enqueue per-channel outbox jobs. Jobs are claimed with row locks and retry with backoff. The worker endpoints are implemented, but a five-minute external scheduler is still required because the connected Vercel Hobby plan supports daily cron only.
 - Each restaurant stores its own Brevo or Meta credentials encrypted in the tenant credential vault; the worker does not send using one CURAKART settlement or sender account on behalf of unrelated restaurants.
 - Brevo credentials: API key, verified sender email and sender name.
 - Meta credentials: permanent access token, phone number ID, WABA ID, approved order template name, approved reservation template name/language and Graph API version. The order template has five body parameters: guest name, restaurant name, order number, order status, order total. The reservation template has five body parameters: guest name, restaurant name, reservation event, localized reservation date/time, party size.
@@ -35,4 +35,4 @@ Never use NEXT_PUBLIC_ for secrets. Never commit credentials or place secrets in
 
 ## Remaining provider acceptance
 
-Credentials being saved is not proof of provider operation. Before launch, test Razorpay sandbox checkout, captured-payment webhook and duplicate webhook delivery; verify Brevo sender and a test guest email; verify Meta template approval, opt-in, successful delivery and provider rejection/retry behavior. Keep each channel disabled until its own tests pass.
+Credentials being saved is not proof of provider operation. Guest order workers must be scheduled externally every five minutes or run on a Vercel Pro cron plan. Before launch, test Razorpay sandbox checkout, captured-payment webhook and duplicate webhook delivery; verify Brevo sender and a test guest email; verify Meta template approval, opt-in, successful delivery and provider rejection/retry behavior. Keep each channel disabled until its own tests pass.
