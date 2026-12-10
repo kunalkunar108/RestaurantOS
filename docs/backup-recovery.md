@@ -19,6 +19,7 @@ Use the scripts in `scripts/` to create an encrypted logical database backup. Th
 3. `age` encryption utility.
 4. The Supabase **Session Pooler** database connection string (IPv4-friendly), stored only in the local environment variable `SUPABASE_DB_URL`.
 5. An age public recipient stored in `BACKUP_AGE_RECIPIENT`.
+6. The matching private age identity file stored offline and referenced by `BACKUP_AGE_IDENTITY`; the backup script decrypt-verifies every archive before reporting success.
 
 Create an age key pair once:
 
@@ -33,10 +34,11 @@ Run a backup:
 ```powershell
 $env:SUPABASE_DB_URL = Read-Host "Paste the source Session Pooler connection string"
 $env:BACKUP_AGE_RECIPIENT = "age1YOUR_PUBLIC_RECIPIENT"
+$env:BACKUP_AGE_IDENTITY = "$HOME\\restaurantos-age-identity.txt"
 ./scripts/backup.ps1
 ```
 
-The script exports roles, schema, public data and Supabase migration history, then encrypts the archive. Only the encrypted `.zip.age` file remains in the backup folder. Upload that encrypted file to private off-site storage (for example, a private cloud drive) and retain multiple dated copies. Suggested minimum: daily during active customer use, with 30 daily copies and one monthly copy.
+The script exports roles, schema, public data and Supabase migration history, then encrypts the archive. It decrypts the encrypted result into a temporary directory and verifies all expected files before reporting success. Temporary plaintext archives are removed. Only the encrypted `.zip.age` file remains in the backup folder. Upload that encrypted file to private off-site storage (for example, a private cloud drive) and retain multiple dated copies. Suggested minimum: daily during active customer use, with 30 daily copies and one monthly copy.
 
 ## Recovery procedure
 
