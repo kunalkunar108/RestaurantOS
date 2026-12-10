@@ -10,6 +10,7 @@ export async function POST(request:NextRequest){
   if(!/^[0-9a-f-]{36}$/i.test(orderId)||!slug)return NextResponse.json({error:"Invalid order."},{status:400});
   const {data:tenant}=await db.from("tenants").select("id,name,currency_code,is_active").eq("slug",slug).eq("is_active",true).maybeSingle();if(!tenant)return NextResponse.json({error:"Restaurant unavailable."},{status:404});
   if((tenant.currency_code||"INR")!=="INR")return NextResponse.json({error:"Online checkout is currently available only for INR workspaces."},{status:400});
+  const feature=await db.rpc("tenant_feature_enabled",{p_tenant_id:tenant.id,p_feature_key:"integrations"});if(feature.error||feature.data!==true)return NextResponse.json({error:"Online payments are not available under this workspace plan."},{status:403});
   const {data:settings}=await db.from("tenant_integrations").select("payments_enabled").eq("tenant_id",tenant.id).maybeSingle();if(!settings?.payments_enabled)return NextResponse.json({error:"Online payments are not enabled by this restaurant."},{status:403});
   const {data:credential}=await db.from("tenant_provider_credentials").select("ciphertext,iv,auth_tag").eq("tenant_id",tenant.id).eq("provider","razorpay").maybeSingle();if(!credential)return NextResponse.json({error:"Restaurant payment credentials are not configured."},{status:503});
   const keys=decryptCredential<Keys>(credential);
