@@ -60,6 +60,7 @@ export default function IntegrationsPage() {
       const response=await fetch("/api/integrations/credentials",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({tenant_id:tenant.id,provider,...payload})});
       const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not save provider credentials.");
       if(provider==="brevo")setBrevoKeys({api_key:"",sender_email:"",sender_name:""});else setMetaKeys(v=>({...v,access_token:""}));
+      const channel=provider==="brevo"?"email":"whatsapp";setStatus((old:any)=>({...old,[channel]:{...old?.[channel],configured:true,missing:[]}}));
       setMessage(provider==="brevo"?"Brevo credentials encrypted and saved. Verify the sender address in Brevo before enabling email.":"Meta credentials encrypted and saved. Confirm the approved template matches the five body parameters before enabling WhatsApp.");
     }catch(e:any){setMessage(e.message||"Could not save credentials.");}finally{setBusy(false);}
   };
