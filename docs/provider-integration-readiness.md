@@ -1,24 +1,38 @@
 # Payment, email and WhatsApp integration readiness
 
-No provider accounts or credentials are assumed. This phase prepares configuration only; it does not send messages or collect payments.
+RestaurantOS now includes tenant-isolated provider configuration and delivery code. No provider accounts or credentials are assumed to exist.
 
-## Planned providers
-- Payments: Razorpay (hosted checkout, signature verification, webhook reconciliation).
-- Email: Brevo transactional email API.
-- WhatsApp: Meta WhatsApp Cloud API with approved templates and status callbacks.
+## Razorpay guest checkout
 
-## Secret environment variables
-Add these only in Vercel Project Settings → Environment Variables when accounts exist:
-- Razorpay: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET
-- Brevo: BREVO_API_KEY, BREVO_SENDER_EMAIL
-- Meta: META_WHATSAPP_TOKEN, META_PHONE_NUMBER_ID, META_WABA_ID, META_VERIFY_TOKEN, META_APP_SECRET
+- Each restaurant owner/manager enters its own Razorpay Key ID, Key Secret and Webhook Secret in Integrations.
+- Credentials are encrypted with AES-256-GCM and stored in the service-role-only tenant credential vault.
+- Guest QR checkout creates a Razorpay order using that tenant's credentials; the UI only shows Pay Online when that workspace has enabled payments and saved credentials.
+- Checkout signature verification calls Razorpay's payment API; the webhook independently verifies the X-Razorpay-Signature header and reconciles captured payments into the append-only payment ledger.
+- A partial unique index prevents multiple open checkout orders for one restaurant order; payment references are idempotent.
+- INR is currently the only supported Razorpay settlement currency.
+- Webhook URL: https://YOUR-RESTAURANTOS-DOMAIN/api/payments/razorpay/webhook.
+- Subscribe to payment.captured and payment.failed. Keep payments disabled until a sandbox payment and webhook have both been verified.
 
-Never use NEXT_PUBLIC_ for secrets. Never commit credentials or store them in tenant settings.
+## Guest email and WhatsApp
 
-## Current boundary
-- /integrations is intended as the tenant-owner/manager configuration screen.
-- /api/integrations/status reports only whether required variables exist; it never returns secret values.
-- Channel switches default off and must remain off until the provider is configured and verified.
-- Existing manual cash/UPI/card payment recording remains unchanged.
-- Actual checkout, delivery, signature verification, retries and webhook reconciliation are not active yet.
-- Presence of environment variables is not proof of working integration. A sandbox transaction/message and webhook verification are required before launch.
+- QR checkout optionally captures guest email and requires a separate explicit checkbox before WhatsApp order updates.
+- Order creation and status transitions enqueue per-channel outbox jobs. Jobs are claimed with row locks, retry with backoff, and are processed by the scheduled worker.
+- Each restaurant stores its own Brevo or Meta credentials encrypted in the tenant credential vault; the worker does not send using one CURAKART settlement or sender account on behalf of unrelated restaurants.
+- Brevo credentials: API key, verified sender email and sender name.
+- Meta credentials: permanent access token, phone number ID, WABA ID, approved template name/language and Graph API version. The template must have five body parameters in this order: guest name, restaurant name, order number, order status, order total.
+- WhatsApp delivery is skipped unless the guest explicitly opts in. Only approved transactional templates should be used.
+- Reservation notification worker still uses its configured Meta environment credentials; this should be migrated to the same tenant credential vault before enabling reservation WhatsApp delivery for multiple restaurants.
+
+## Required server environment
+
+- SUPABASE_SERVICE_ROLE_KEY — server-only Supabase admin access.
+- INTEGRATION_ENCRYPTION_KEY — base64-encoded 32-byte key; generate with openssl rand -base64 32. Back this up securely. Losing it makes stored provider credentials unrecoverable.
+- NOTIFICATION_WORKER_SECRET and CRON_SECRET — high-entropy worker/cron authorization secrets.
+- Subscription reminder delivery still requires BREVO_API_KEY and BREVO_SENDER_EMAIL at the CURAKART platform level.
+- Reservation WhatsApp worker still requires the Meta environment variables listed in .env.example.
+
+Never use NEXT_PUBLIC_ for secrets. Never commit credentials or place secrets in client-side settings. Tenant provider credentials are encrypted at rest; only server routes with the service-role key can read them.
+
+## Remaining provider acceptance
+
+Credentials being saved is not proof of provider operation. Before launch, test Razorpay sandbox checkout, captured-payment webhook and duplicate webhook delivery; verify Brevo sender and a test guest email; verify Meta template approval, opt-in, successful delivery and provider rejection/retry behavior. Keep each channel disabled until its own tests pass.
