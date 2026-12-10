@@ -4,6 +4,18 @@ import { encryptCredential } from "@/lib/integrations/credential-vault";
 export const runtime="nodejs";
 function admin(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)throw new Error("Server database configuration is missing.");return createClient(url,key,{auth:{autoRefreshToken:false,persistSession:false}});}
 async function actor(request:NextRequest,db:any){const token=request.headers.get("authorization")?.replace(/^Bearer\s+/i,"");if(!token)throw new Error("Sign in is required.");const {data,error}=await db.auth.getUser(token);if(error||!data.user)throw new Error("Session is invalid.");return data.user;}
+export async function GET(request:NextRequest){
+ try{
+  const db=admin();const user=await actor(request,db);const tenantId=request.nextUrl.searchParams.get("tenant_id")||"";
+  const {data:member}=await db.from("tenant_memberships").select("role").eq("tenant_id",tenantId).eq("user_id",user.id).eq("is_active",true).maybeSingle();
+  if(!member||!["owner","manager"].includes(member.role))return NextResponse.json({error:"Not allowed."},{status:403});
+  const {data}=await db.from("tenant_provider_credentials").select("ciphertext,iv,auth_tag").eq("tenant_id",tenantId).eq("provider","razorpay").maybeSingle();
+  if(!data)return NextResponse.json({configured:false});
+  const {decryptCredential}=await import("@/lib/integrations/credential-vault");
+  const keys=decryptCredential<{key_id:string}>(data);
+  return NextResponse.json({configured:true,key_id_hint:keys.key_id.slice(0,9)+"…",mode:keys.key_id.startsWith("rzp_test_")?"test":"live"});
+ }catch(e:any){return NextResponse.json({error:e.message||"Could not read credential status."},{status:400});}
+}
 export async function POST(request:NextRequest){
  try{
   const db=admin();const user=await actor(request,db);const body=await request.json();
