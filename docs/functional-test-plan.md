@@ -4,6 +4,10 @@
 
 - Supabase schema/security smoke test: passed against the connected project.
 - Commercial-plan missing-feature fail-closed check: passed in a rolled-back SQL transaction.
+- Public QR menu and reservation information/slot RPCs: returned expected JSON shapes under the anon database role.
+- QR order transaction: passed in a rolled-back transaction; verified order creation, guest email propagation, two per-channel outbox jobs and WhatsApp opt-in default false.
+- Public reservation transaction: passed in a rolled-back transaction after temporarily opening the test branch for one slot; verified booking validation, outbox enqueue and explicit WhatsApp opt-in propagation.
+- During these checks, a pgcrypto schema reference bug in QR phone hashing and missing branch-hours validation in direct reservation creation were found and fixed.
 - Supabase security scan: zero critical findings. Remaining warnings are intentional public/authenticated SECURITY DEFINER RPCs with fixed search_path and the Auth leaked-password-protection setting.
 - GitHub CI: production type-check/build passed on the latest completed code commit before the final documentation/cron-only changes; verify the newest workflow run before release.
 - Full browser E2E, provider sandbox tests, backup creation and restore drill: not run. Required credentials and an isolated restore target are not configured.
