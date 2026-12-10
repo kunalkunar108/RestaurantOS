@@ -3,6 +3,18 @@ import {createClient} from "@supabase/supabase-js";
 import {encryptCredential} from "@/lib/integrations/credential-vault";
 export const runtime="nodejs";
 function admin(){const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!u||!k)throw new Error("Server database configuration is missing.");return createClient(u,k,{auth:{autoRefreshToken:false,persistSession:false}});}
+export async function GET(request:NextRequest){
+ try{
+  const db=admin();const token=request.headers.get("authorization")?.replace(/^Bearer\s+/i,"");if(!token)throw new Error("Sign in is required.");
+  const {data:{user},error}=await db.auth.getUser(token);if(error||!user)throw new Error("Session is invalid.");
+  const tenantId=request.nextUrl.searchParams.get("tenant_id")||"";
+  const {data:member}=await db.from("tenant_memberships").select("role").eq("tenant_id",tenantId).eq("user_id",user.id).eq("is_active",true).maybeSingle();
+  if(!member||!["owner","manager"].includes(member.role))return NextResponse.json({error:"Not allowed."},{status:403});
+  const {data}=await db.from("tenant_provider_credentials").select("provider").eq("tenant_id",tenantId);
+  const providers=new Set((data||[]).map((x:any)=>x.provider));
+  return NextResponse.json({email:{configured:providers.has("brevo")},whatsapp:{configured:providers.has("meta_whatsapp")}});
+ }catch(e:any){return NextResponse.json({error:e.message||"Could not read provider status."},{status:400});}
+}
 export async function POST(request:NextRequest){
  try{
   const db=admin();const token=request.headers.get("authorization")?.replace(/^Bearer\s+/i,"");if(!token)throw new Error("Sign in is required.");
