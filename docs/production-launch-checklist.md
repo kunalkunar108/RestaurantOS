@@ -57,9 +57,10 @@ No secret values are included in this document. Add them only through Vercel's e
 
 ## Deployment and testing status
 
-- GitHub Actions CI has passed for the subscription limit, UI usage meter, WhatsApp phone parsing and public reservation rate-limit commits.
-- A Vercel production deployment for commit `166587f` reached READY.
-- The later database policy hardening migration is applied and committed; its latest CI run was still in progress at the last check.
-- A read-only Supabase SQL smoke test passed for RLS coverage, service-role-only credential/payment tables, fixed-search-path security-definer functions, restrictive subscription policies, notification triggers and payment idempotency indexes.
-- Vercel Hobby deployment initially rejected the five-minute schedules; vercel.json now contains only the supported daily subscription reminder. Guest queue workers are not scheduled yet.
-- CI/build checks are not end-to-end tests. No full end-to-end functional test, provider sandbox acceptance, encrypted backup or restore drill has been completed.
+- A previous Vercel production deployment for commit 166587f reached READY. Later deployments failed because Vercel Hobby rejected five-minute cron schedules. vercel.json has been corrected to keep only the daily subscription reminder, but a new READY deployment for the corrected configuration has not yet been verified.
+- GitHub CI production type-check/build passed on the completed code commit before the final docs/cron-only changes; verify the latest workflow run before release.
+- A read-only Supabase SQL smoke test passed for RLS coverage, service-role-only credential/payment tables, fixed-search-path security-definer functions, restrictive subscription policies, guest notification triggers and payment idempotency indexes.
+- A rolled-back SQL test confirmed that a commercial plan missing a feature key denies that feature.
+- Supabase reports zero critical security findings. Remaining warnings are intentional public/authenticated SECURITY DEFINER RPCs (all have fixed search_path and input/role checks) and leaked-password protection disabled in Supabase Auth.
+- Guest queue workers are implemented but not scheduled yet; use an external five-minute scheduler or Vercel Pro.
+- Full browser E2E, provider sandbox acceptance, encrypted backup creation and restore drill have not been completed. See docs/functional-test-plan.md.
