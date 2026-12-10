@@ -10,6 +10,7 @@ export async function GET(request:NextRequest){
   const tenantId=request.nextUrl.searchParams.get("tenant_id")||"";
   const {data:member}=await db.from("tenant_memberships").select("role").eq("tenant_id",tenantId).eq("user_id",user.id).eq("is_active",true).maybeSingle();
   if(!member||!["owner","manager"].includes(member.role))return NextResponse.json({error:"Not allowed."},{status:403});
+  const feature=await db.rpc("tenant_feature_enabled",{p_tenant_id:tenantId,p_feature_key:"integrations"});if(feature.error||feature.data!==true)return NextResponse.json({error:"Integrations are not included in the current plan."},{status:403});
   const {data}=await db.from("tenant_provider_credentials").select("provider").eq("tenant_id",tenantId);
   const providers=new Set((data||[]).map((x:any)=>x.provider));
   return NextResponse.json({email:{configured:providers.has("brevo")},whatsapp:{configured:providers.has("meta_whatsapp")}});
@@ -23,6 +24,7 @@ export async function POST(request:NextRequest){
   if(!tenantId||!["brevo","meta_whatsapp"].includes(provider))return NextResponse.json({error:"Invalid provider or workspace."},{status:400});
   const {data:member}=await db.from("tenant_memberships").select("role").eq("tenant_id",tenantId).eq("user_id",user.id).eq("is_active",true).maybeSingle();
   if(!member||!["owner","manager"].includes(member.role))return NextResponse.json({error:"Only workspace owners and managers can configure provider credentials."},{status:403});
+  const feature=await db.rpc("tenant_feature_enabled",{p_tenant_id:tenantId,p_feature_key:"integrations"});if(feature.error||feature.data!==true)return NextResponse.json({error:"Integrations are not included in the current plan."},{status:403});
   let payload:any;
   if(provider==="brevo"){
    const api_key=String(body.api_key||"");const sender_email=String(body.sender_email||"").trim();const sender_name=String(body.sender_name||"").trim();
