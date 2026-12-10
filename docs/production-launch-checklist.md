@@ -11,7 +11,10 @@ This checklist separates code readiness from external credentials and operationa
 - Database-level plan feature enforcement and concurrency-safe limits for branches, staff, menu items, monthly orders, active tables and monthly reservations.
 - Read-only enforcement for direct authenticated writes when a workspace subscription is missing, pending, suspended, cancelled or expired.
 - Subscription reminder outbox, retry queue and Brevo worker.
-- Reservation notification outbox and Meta WhatsApp worker.
+- Reservation notification outbox and Meta WhatsApp worker (currently environment-credential based; migrate to tenant vault before multi-restaurant activation).
+- Guest order email and WhatsApp outbox, explicit WhatsApp opt-in, tenant-encrypted provider credentials, retry worker and scheduled processing.
+- Tenant-specific Razorpay checkout, AES-256-GCM credential vault, checkout signature verification, webhook reconciliation and idempotent payment ledger.
+- Server-side role-checked branch reports with database aggregation.
 - Manual subscription payment recording; no automatic recurring charge or automatic subscription extension.
 - Encrypted backup and restore scripts/documentation. These scripts have not yet been run and no backup artifact or restore drill is confirmed.
 
@@ -23,12 +26,14 @@ This checklist separates code readiness from external credentials and operationa
 4. Configure Supabase Auth email delivery and redirect URLs so owner invitations can be delivered.
 5. Configure Brevo `BREVO_API_KEY` and a verified `BREVO_SENDER_EMAIL`; then verify the sender domain and template/content.
 6. Configure Meta WhatsApp Cloud API token, phone number ID, WABA ID, app secret, verify token, Graph API version and an approved template matching the worker's five body parameters.
-7. If online guest payments are commercially required, configure a tenant-appropriate Razorpay account and implement/verify its signed checkout and webhook reconciliation before enabling the payment switch. Do not enable a single CURAKART settlement account as if it belonged to every restaurant.
-8. Configure final Basic/Standard/Premium pricing and commercial terms. Draft templates currently have no prices and remain inactive.
-9. Confirm the Vercel plan supports the configured cron schedule. The source contains a daily 09:00 Asia/Kolkata subscription reminder schedule, but actual cron execution is not verified.
-10. Enable leaked-password protection in Supabase Auth settings.
-11. Create an encrypted database backup, store it outside the public GitHub repository, and complete a restore drill to a fresh database.
-12. Complete end-to-end tests with separate restaurant tenants and roles, including subscription expiry, feature restrictions, usage limits, reservation capacity, QR orders, inventory rollback, print workflows and notification retries.
+7. Add INTEGRATION_ENCRYPTION_KEY (base64 32-byte key) to Vercel and store a secure offline copy; losing it makes tenant credentials unrecoverable.
+8. Each restaurant must configure its own Razorpay merchant account, test keys and webhook URL. Enable online payments only after sandbox capture and webhook reconciliation are verified; never route unrelated restaurants through one CURAKART settlement account.
+9. Each restaurant must configure its own Brevo and/or Meta account, verified sender/template and guest-consent workflow. Reservation WhatsApp still needs tenant credential vault migration before multi-tenant activation.
+10. Configure final Basic/Standard/Premium pricing and commercial terms. Draft templates currently have no prices and remain inactive.
+11. Confirm the Vercel plan supports the configured cron schedule and the five-minute guest-notification jobs. The source contains a daily 09:00 Asia/Kolkata subscription reminder schedule, but actual cron execution is not verified.
+12. Enable leaked-password protection in Supabase Auth settings.
+13. Create an encrypted database backup, store it outside the public GitHub repository, and complete a restore drill to a fresh database.
+14. Complete end-to-end tests with separate restaurant tenants and roles, including subscription expiry, feature restrictions, usage limits, reservation capacity, QR orders, inventory rollback, print workflows and notification retries.
 
 ## Current Vercel configuration snapshot
 
@@ -42,6 +47,7 @@ The following server-side variables were not present in the Vercel environment l
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `CRON_SECRET`
 - `NOTIFICATION_WORKER_SECRET`
+- `INTEGRATION_ENCRYPTION_KEY`
 - `BREVO_API_KEY`
 - `BREVO_SENDER_EMAIL`
 - Meta WhatsApp credentials
@@ -54,4 +60,4 @@ No secret values are included in this document. Add them only through Vercel's e
 - GitHub Actions CI has passed for the subscription limit, UI usage meter, WhatsApp phone parsing and public reservation rate-limit commits.
 - A Vercel production deployment for commit `166587f` reached READY.
 - The later database policy hardening migration is applied and committed; its latest CI run was still in progress at the last check.
-- No full end-to-end functional test or production launch acceptance has been completed.
+- CI/build checks are not end-to-end tests. No full end-to-end functional test, provider sandbox acceptance, encrypted backup or restore drill has been completed.
