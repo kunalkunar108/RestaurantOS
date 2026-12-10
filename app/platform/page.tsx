@@ -305,7 +305,7 @@ export default function PlatformPage() {
           <div style={{ display:"flex",alignItems:"end",gap:8 }}><button className="btn primary" disabled={saving}>{saving?"Saving…":editingPlan?"Save plan":"Create plan"}</button></div>
         </form>
       </section>
-      <section className="panel section-panel"><div className="panel-heading"><div><h2>Plan catalogue</h2><p>Use JSON keys branches, staff, menu_items and monthly_orders for usage caps. Missing caps mean unlimited.</p></div></div>
+      <section className="panel section-panel"><div className="panel-heading"><div><h2>Plan catalogue</h2><p>Usage caps: branches, staff, menu_items, monthly_orders, active_tables and monthly_reservations. Feature keys: qr_ordering, reservations, inventory, integrations and reports. Use -1 for unlimited; commercial plans fail closed when a feature key is omitted.</p></div></div>
         <div className="table-scroll"><table><thead><tr><th>PLAN</th><th>MONTHLY</th><th>YEARLY</th><th>LIMITS</th><th>STATUS</th><th></th></tr></thead><tbody>
           {plans.map(p=><tr key={p.id}><td><b>{p.name}</b><br/><small>{p.slug}</small></td><td>{money(p.monthly_price,p.currency_code)}</td><td>{money(p.yearly_price,p.currency_code)}</td><td>{Object.keys(p.limits||{}).length?Object.entries(p.limits).map(([k,v])=>k+": "+String(v)).join(" · "):"No caps configured"}</td><td><span className="status">{p.is_active?"Active":"Draft"}{p.is_public?" · Public":" · Internal"}</span></td><td><button className="btn small" onClick={()=>editPlan(p)}>Edit</button></td></tr>)}
         </tbody></table></div>
