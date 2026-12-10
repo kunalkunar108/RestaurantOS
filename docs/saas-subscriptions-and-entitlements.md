@@ -88,3 +88,34 @@ Payments are records only. Recording a payment does not automatically extend sub
 - Complete a subscription test matrix and validate administrator handover.
 - Configure service-role environment and Auth email delivery; complete owner bootstrap.
 - Run functional tests and a restore drill. CI build success is not functional verification.
+
+
+## Complete entitlement enforcement update
+
+The 10 December 2026 entitlement update adds concurrency-safe tenant resource limits and database-level reservation feature gating:
+
+- Enforced resource keys: `branches`, `staff`, `menu_items`, `monthly_orders`, `active_tables`, and `monthly_reservations`.
+- Tenant/resource advisory transaction locks serialize concurrent resource creation before counting, preventing simultaneous requests from exceeding configured caps.
+- Pending-activation workspaces cannot create operational resources. A missing subscription is also denied for new resource creation; existing legacy workspaces retain their complimentary legacy plan.
+- Authenticated reservation access is restricted by the reservation feature entitlement at RLS level, in addition to the reservation insert trigger and public booking RPC checks.
+- Usage snapshot now returns active tables and monthly reservations.
+- Basic, Standard and Premium received editable draft feature/limit templates. Their prices remain unset and all three remain inactive until CURAKART explicitly configures commercial pricing and activates them. Negative caps mean unlimited.
+
+Draft plan templates (not published offers):
+
+| Plan | Branches | Staff | Menu items | Monthly orders | Active tables | Monthly reservations |
+|---|---:|---:|---:|---:|---:|---:|
+| Basic | 1 | 5 | 100 | 1,000 | 20 | 100 |
+| Standard | 3 | 20 | 500 | 5,000 | 100 | 1,000 |
+| Premium | Unlimited | Unlimited | Unlimited | Unlimited | Unlimited | Unlimited |
+
+Feature matrix: Basic includes QR ordering, reservations and reports; Standard and Premium additionally include inventory and integrations. These are implementation defaults only; keep the plans inactive until pricing and commercial terms are approved.
+
+## Remaining external launch dependencies
+
+- Bootstrap the first CURAKART platform owner against an existing Supabase Auth user.
+- Add `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, and Brevo sender credentials to Vercel server-only environment variables.
+- Confirm Vercel cron entitlement and deploy the application before expecting scheduled subscription reminders.
+- Configure Meta WhatsApp credentials and an approved message template before guest WhatsApp delivery.
+- Configure Razorpay credentials and webhook settings only if online guest payments are enabled. Manual subscription payment recording remains supported; no automatic subscription charge or extension is performed.
+- Create an encrypted database backup and complete a restore drill before production launch.
