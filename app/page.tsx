@@ -32,6 +32,8 @@ export default function Home() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [featureAccess, setFeatureAccess] = useState<Record<string, boolean>>({});
+  const [reportData,setReportData]=useState<any>(null);
+  const [reportLoading,setReportLoading]=useState(false);
   const [branchId, setBranchId] = useState("");
   const [branchName, setBranchName] = useState("Main Branch");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -456,12 +458,23 @@ export default function Home() {
   const selectedCustomerReservations = selectedCustomer ? reservations.filter(r => r.customer_id === selectedCustomer.id).sort((a,b) => b.reservation_at.localeCompare(a.reservation_at)) : [];
   const todayOrders = orders.filter(o => new Date(o.created_at).toDateString() === new Date().toDateString());
   const paidByOrder=useMemo(()=>payments.filter(p=>p.status==="recorded").reduce((m,p)=>{m[p.order_id]=(m[p.order_id]||0)+Number(p.amount);return m;},{} as Record<string,number>),[payments]);const totalPayments=payments.filter(p=>p.status==="recorded").reduce((a,p)=>a+Number(p.amount),0);const totalExpenses=expenses.reduce((a,x)=>a+Number(x.amount),0);const outstanding=orders.filter(o=>o.status!=="cancelled").reduce((a,o)=>a+Math.max(0,Number(o.total_amount)-(paidByOrder[o.id]||0)),0);const filteredTeam=team.filter(m=>teamRoleFilter==="all"||m.role===teamRoleFilter);
-  const reportSalesOrders=orders.filter(o=>o.status!=="cancelled");
-  const reportRevenue=reportSalesOrders.reduce((sum,o)=>sum+Number(o.total_amount),0);
-  const reportAverage=reportSalesOrders.length?reportRevenue/reportSalesOrders.length:0;
-  const paymentMethodTotals=useMemo(()=>payments.filter(p=>p.status==="recorded"&&orders.some(o=>o.id===p.order_id)).reduce((map,p)=>{map[p.method]=(map[p.method]||0)+Number(p.amount);return map;},{} as Record<string,number>),[payments,orders]);
-  const expenseCategoryTotals=useMemo(()=>expenses.reduce((map,x)=>{map[x.category]=(map[x.category]||0)+Number(x.amount);return map;},{} as Record<string,number>),[expenses]);
-  const topSellingItems=useMemo(()=>{const map:Record<string,number>={};for(const o of reportSalesOrders)for(const item of o.order_items||[])map[item.item_name]=(map[item.item_name]||0)+Number(item.quantity);return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,8);},[reportSalesOrders]);
+  useEffect(()=>{
+    if(active!=="Reports" || !workspace || !branchId || featureAccess.reports===false)return;
+    let live=true;setReportLoading(true);
+    const end=new Date();const start=new Date(end);start.setDate(1);
+    const toDate=(d:Date)=>d.toLocaleDateString("en-CA");
+    supabase.rpc("get_tenant_branch_report",{p_tenant_id:workspace.id,p_branch_id:branchId,p_start_date:toDate(start),p_end_date:toDate(end)})
+      .then(({data,error}:any)=>{if(!live)return;if(error){setError(error.message);setReportData(null);}else setReportData(data);})
+      .finally(()=>{if(live)setReportLoading(false);});
+    return()=>{live=false;};
+  },[active,workspace?.id,branchId,featureAccess.reports]);
+  const reportRevenue=Number(reportData?.sales?.revenue||0);
+  const reportOrderCount=Number(reportData?.sales?.orders||0);
+  const reportAverage=Number(reportData?.sales?.average_order||0);
+  const paymentMethodTotals=(reportData?.payment_methods||{}) as Record<string,number>;
+  const expenseCategoryTotals=(reportData?.expenses?.categories||{}) as Record<string,number>;
+  const reportExpenses=Number(reportData?.expenses?.total||0);
+  const topSellingItems=((reportData?.top_items||[]) as any[]).map(x=>[x.name,Number(x.quantity)] as [string,number]);
 
   const revenue = todayOrders.filter(o => !["cancelled"].includes(o.status)).reduce((sum, o) => sum + Number(o.total_amount), 0);
   const preparing = orders.filter(o => ["pending","preparing"].includes(o.status)).length;
@@ -530,12 +543,12 @@ export default function Home() {
             </div>
           </section>}
         </>}
-        {active === "Reports" && (featureAccess.reports === false ? <div className="empty">Reports are not included in this workspace plan. Contact CURAKART to change your plan.</div> : <>
-          <section className="panel section-panel"><div className="panel-heading"><div><h2>Business performance</h2><p>Current branch · latest 100 orders and 300 expense/payment records loaded.</p></div></div><div className="stats compact"><div className="stat"><div className="stathead">Sales · non-cancelled orders</div><div className="statvalue">{money(reportRevenue)}</div></div><div className="stat"><div className="stathead">Orders in report</div><div className="statvalue">{reportSalesOrders.length}</div></div><div className="stat"><div className="stathead">Average order value</div><div className="statvalue">{money(reportAverage)}</div></div><div className="stat"><div className="stathead">Net sales less expenses</div><div className="statvalue">{money(reportRevenue-totalExpenses)}</div></div></div></section>
+        {active === "Reports" && (featureAccess.reports === false ? <div className="empty">Reports are not included in this workspace plan. Contact CURAKART to change your plan.</div> : reportLoading ? <div className="empty">Loading secure report aggregates…</div> : reportData ? <>
+          <section className="panel section-panel"><div className="panel-heading"><div><h2>Business performance</h2><p>Current branch · current calendar month · aggregated securely by the database.</p></div></div><div className="stats compact"><div className="stat"><div className="stathead">Sales · non-cancelled orders</div><div className="statvalue">{money(reportRevenue)}</div></div><div className="stat"><div className="stathead">Orders in report</div><div className="statvalue">{reportOrderCount}</div></div><div className="stat"><div className="stathead">Average order value</div><div className="statvalue">{money(reportAverage)}</div></div><div className="stat"><div className="stathead">Net sales less expenses</div><div className="statvalue">{money(reportRevenue-reportExpenses)}</div></div></div></section>
           <div className="lower-grid"><section className="panel"><h2>Payment method breakdown</h2>{Object.entries(paymentMethodTotals).sort((a,b)=>b[1]-a[1]).map(([method,amount])=><div className="customer-history-row" key={method}><b>{labelStatus(method)}</b><strong>{money(amount)}</strong></div>)}{!Object.keys(paymentMethodTotals).length&&<div className="empty">No payments recorded in the loaded records.</div>}</section>
           <section className="panel"><h2>Expense categories</h2>{Object.entries(expenseCategoryTotals).sort((a,b)=>b[1]-a[1]).map(([category,amount])=><div className="customer-history-row" key={category}><b>{category}</b><strong>{money(amount)}</strong></div>)}{!Object.keys(expenseCategoryTotals).length&&<div className="empty">No expenses recorded for this branch.</div>}</section></div>
-          <section className="panel section-panel"><h2>Top-selling items · loaded orders</h2><div className="table-scroll"><table><thead><tr><th>MENU ITEM</th><th>QUANTITY SOLD</th></tr></thead><tbody>{topSellingItems.map(([name,quantity])=><tr key={name}><td>{name}</td><td><b>{quantity}</b></td></tr>)}</tbody></table>{!topSellingItems.length&&<div className="empty">No order items available.</div>}</div></section>
-        </>)}
+          <section className="panel section-panel"><h2>Top-selling items · current month</h2><div className="table-scroll"><table><thead><tr><th>MENU ITEM</th><th>QUANTITY SOLD</th></tr></thead><tbody>{topSellingItems.map(([name,quantity])=><tr key={name}><td>{name}</td><td><b>{quantity}</b></td></tr>)}</tbody></table>{!topSellingItems.length&&<div className="empty">No order items available.</div>}</div></section>
+        </> : <div className="empty">No report data is available for this branch and period.</div>)}
         {active === "Billing" && <>
           <section className="stats compact"><div className="stat"><div className="stathead">Payments recorded</div><div className="statvalue">{money(totalPayments)}</div></div><div className="stat"><div className="stathead">Outstanding · loaded orders</div><div className="statvalue">{money(outstanding)}</div></div><div className="stat"><div className="stathead">Payment entries</div><div className="statvalue">{payments.length}</div></div></section>
           <section className="panel section-panel"><h2>Record payment</h2><p>Record full or partial cash, UPI, card or other collections.</p><form className="inline-form" onSubmit={recordPayment}><label>Order<select required value={paymentOrderId} onChange={e=>{setPaymentOrderId(e.target.value);const o=orders.find(x=>x.id===e.target.value);setPaymentAmount(o?String(Math.max(0,Number(o.total_amount)-(paidByOrder[o.id]||0))):"");}}><option value="">Select an order</option>{orders.filter(o=>o.status!=="cancelled"&&Number(o.total_amount)>(paidByOrder[o.id]||0)).map(o=><option key={o.id} value={o.id}>#{o.order_number} · Due {money(Number(o.total_amount)-(paidByOrder[o.id]||0))}</option>)}</select></label><label>Amount<input type="number" min="0.01" step="0.01" required value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)}/></label><label>Method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="other">Other</option></select></label><label>Reference<input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} placeholder="Transaction ID"/></label><button className="btn primary" disabled={busy}>Save payment</button></form></section>
