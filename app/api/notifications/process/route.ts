@@ -33,6 +33,7 @@ function eventLabel(event: string) {
 }
 
 async function sendWhatsApp(job: Job, keys: MetaCredentials) {
+  if(job.payload.whatsapp_opt_in!==true)return {status:"skipped" as const,reason:"Guest did not opt in to WhatsApp reservation updates."};
   const phone = String(job.payload.guest_phone || "").replace(/[^\d]/g, "");
   if (!phone) return { status: "skipped" as const, reason: "Customer phone number is missing." };
   const token = keys.access_token;
@@ -117,6 +118,8 @@ async function processRequest(request: NextRequest) {
         continue;
       }
 
+      const feature=await supabase.rpc("tenant_feature_enabled",{p_tenant_id:job.tenant_id,p_feature_key:"integrations"});
+      if(feature.error||feature.data!==true){await supabase.rpc("finish_reservation_notification_job",{p_job_id:job.id,p_status:"skipped",p_error:"Integrations are not enabled for this workspace plan.",p_channel:"whatsapp"});results.push({id:job.id,status:"skipped"});continue;}
       const {data:credential,error:credentialError}=await supabase.from("tenant_provider_credentials").select("ciphertext,iv,auth_tag").eq("tenant_id",job.tenant_id).eq("provider","meta_whatsapp").maybeSingle();
       if(credentialError)throw new Error("Could not load encrypted WhatsApp credentials.");
       if(!credential){await supabase.rpc("finish_reservation_notification_job",{p_job_id:job.id,p_status:"skipped",p_error:"This workspace has not configured its own WhatsApp Business account.",p_channel:"whatsapp"});results.push({id:job.id,status:"skipped"});continue;}
