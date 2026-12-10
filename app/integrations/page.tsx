@@ -35,7 +35,7 @@ export default function IntegrationsPage() {
       const {data:{session}}=await supabase.auth.getSession();
       if(session?.access_token){const rp=await fetch("/api/integrations/razorpay/config?tenant_id="+encodeURIComponent(data.tenant_id),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(rp.ok)setRazorpayStatus(await rp.json());const providers=await fetch("/api/integrations/credentials?tenant_id="+encodeURIComponent(data.tenant_id),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});if(providers.ok){const ready=await providers.json();setStatus((old:any)=>({...old,email:{...old?.email,...ready.email},whatsapp:{...old?.whatsapp,...ready.whatsapp}}));}}
       const response = await fetch("/api/integrations/status",{cache:"no-store"});
-      if(response.ok)setStatus(await response.json());
+      if(response.ok){const envStatus=await response.json();setStatus((old:any)=>({...envStatus,email:{...envStatus.email,...old?.email},whatsapp:{...envStatus.whatsapp,...old?.whatsapp}}));}
       setBusy(false);
     })();
     return () => {live=false;};
