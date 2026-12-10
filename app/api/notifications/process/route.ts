@@ -79,8 +79,8 @@ async function sendWhatsApp(job: Job) {
   return { status: "sent" as const, reference: data?.messages?.[0]?.id || null };
 }
 
-export async function POST(request: NextRequest) {
-  const secret = process.env.NOTIFICATION_WORKER_SECRET;
+async function processRequest(request: NextRequest) {
+  const secret = process.env.CRON_SECRET || process.env.NOTIFICATION_WORKER_SECRET;
   const authorization = request.headers.get("authorization");
   if (!secret || authorization !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -140,3 +140,6 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ claimed: (jobs || []).length, results }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export async function POST(request: NextRequest) { return processRequest(request); }
+export async function GET(request: NextRequest) { return processRequest(request); }
