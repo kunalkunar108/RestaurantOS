@@ -21,7 +21,7 @@ RestaurantOS now includes tenant-isolated provider configuration and delivery co
 - Brevo credentials: API key, verified sender email and sender name.
 - Meta credentials: permanent access token, phone number ID, WABA ID, approved template name/language and Graph API version. The template must have five body parameters in this order: guest name, restaurant name, order number, order status, order total.
 - WhatsApp delivery is skipped unless the guest explicitly opts in. Only approved transactional templates should be used.
-- Reservation notification worker still uses its configured Meta environment credentials; this should be migrated to the same tenant credential vault before enabling reservation WhatsApp delivery for multiple restaurants.
+- Reservation requests and status transitions also use the tenant's encrypted Meta credentials and require explicit guest WhatsApp opt-in. Reservation and order notifications have separate approved template names.
 
 ## Required server environment
 
@@ -29,7 +29,7 @@ RestaurantOS now includes tenant-isolated provider configuration and delivery co
 - INTEGRATION_ENCRYPTION_KEY — base64-encoded 32-byte key; generate with openssl rand -base64 32. Back this up securely. Losing it makes stored provider credentials unrecoverable.
 - NOTIFICATION_WORKER_SECRET and CRON_SECRET — high-entropy worker/cron authorization secrets.
 - Subscription reminder delivery still requires BREVO_API_KEY and BREVO_SENDER_EMAIL at the CURAKART platform level.
-- Reservation WhatsApp worker still requires the Meta environment variables listed in .env.example.
+- Meta credentials are entered per restaurant in the Integrations screen; no shared CURAKART Meta sender is used for guest messages.
 
 Never use NEXT_PUBLIC_ for secrets. Never commit credentials or place secrets in client-side settings. Tenant provider credentials are encrypted at rest; only server routes with the service-role key can read them.
 
